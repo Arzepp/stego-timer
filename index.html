@@ -97,7 +97,6 @@
 </style>
 </head>
 <body>
-  <h1 id="title">Stego Timer</h1>
 
   <div id="stage">
     <svg id="svg" viewBox="-8 -8 416 416" aria-label="Stegosaurus timer">
@@ -355,7 +354,6 @@
     const d = $("dino"); d.innerHTML = "";
     DINOS[kind].draw(d);
     buildPlants(DINOS[kind].headX);
-    $("title").textContent = DINOS[kind].title;
     document.title = DINOS[kind].title;
     document.querySelectorAll(".dbtn").forEach(b => b.classList.toggle("on", b.dataset.kind === kind));
   }
