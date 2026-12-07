@@ -146,7 +146,7 @@
     <div class="setting">
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
-    <div style="text-align:right; font-size:.7rem; opacity:.45; margin:-4px 0 8px">version 10</div>
+    <div style="text-align:right; font-size:.7rem; opacity:.45; margin:-4px 0 8px">version 11</div>
   </details>
 
 <canvas id="confetti" aria-hidden="true" style="position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -326,12 +326,12 @@
       el("rect", { class: "d-main", x: -7, y: -5, width: 19, height: 5, rx: 2.5 }, near);
       const head = el("g", { class: "head" }, d);
       el("rect", { class: "d-main", x: 26, y: -72, width: 32, height: 9, rx: 4.5 }, head);
-      ["M33 -72 L35.5 -67.5 L38 -72 Z", "M40 -72 L42.5 -67.5 L45 -72 Z", "M47 -72 L49.5 -67.5 L52 -72 Z"].forEach(t => el("path", { fill: "#fff", d: t }, head));
+      ["M37 -70.5 L39.5 -66 L42 -70.5 Z", "M44 -70.5 L46.5 -66 L49 -70.5 Z", "M51 -70.5 L53.5 -66 L56 -70.5 Z"].forEach(t => el("path", { fill: "#fff", d: t }, head));
       el("rect", { class: "d-main", x: 22, y: -90, width: 40, height: 20, rx: 9 }, head);
       el("rect", { class: "d-dark", x: 30, y: -89, width: 12, height: 3.5, rx: 1.75 }, head);
       eye(head, 40, -81);
       el("circle", { cx: 57, cy: -85, r: 1.1, fill: INK }, head);
-      el("path", { d: "M44 -71 L60 -71", stroke: INK, "stroke-width": 1.4, "stroke-linecap": "round" }, head);
+      el("path", { d: "M34 -70.5 L59 -70.5", stroke: INK, "stroke-width": 1.4, "stroke-linecap": "round" }, head);
     }},
     bronto: { name: "Brontosaurus", title: "Bronto Timer", headX: 60, draw(d) {
       el("rect", { class: "leg legB d-dark", x: -30, y: -26, width: 12, height: 26, rx: 5 }, d);
@@ -479,8 +479,6 @@
       ctx.fill(ell(w * .22, w * .08, w * (b.kind === "bronto" ? .24 : .3), w * (b.kind === "trex" ? .2 : .17)));
       if (b.kind === "trex") {
         fillDark(col, ell(-w * .02, -w * .26, w * .16, w * .045));
-        ctx.fillStyle = "#fff";
-        [.1, .22, .34].forEach(x => ctx.fill(tri([w * x, w * .2, w * (x + .07), w * .2, w * (x + .035), w * .28])));
       }
       if (b.kind === "trike") {
         ctx.fillStyle = "#F2DDB0"; ctx.fill(tri([-w * .12, -w * .22, w * .2, -w * .62, w * .02, -w * .18]));
@@ -496,6 +494,14 @@
       ctx.fillStyle = "#fff"; ctx.fill(ell(w * .1, -w * .125, w * .022, w * .022));
       ctx.fillStyle = "#1F2A33"; ctx.fill(ell(w * .42, w * .02, w * .022, w * .018));
       ctx.strokeStyle = "#1F2A33"; ctx.lineWidth = Math.max(1.2, w * .03); ctx.lineCap = "round";
+      if (b.kind === "trex") {   // teeth hang from the mouth line
+        const q = (u, a0, a1, a2) => (1 - u) * (1 - u) * a0 + 2 * u * (1 - u) * a1 + u * u * a2;
+        ctx.fillStyle = "#fff";
+        [.22, .5, .78].forEach(u => {
+          const x = w * q(u, .18, .3, .42), y = w * q(u, .17, .24, .14);
+          ctx.fill(tri([x - w * .04, y - w * .01, x + w * .04, y - w * .01, x, y + w * .075]));
+        });
+      }
       ctx.beginPath(); ctx.moveTo(w * .18, w * .17); ctx.quadraticCurveTo(w * .3, w * .24, w * .42, w * .14); ctx.stroke();
       // cheek + shine
       ctx.fillStyle = "rgba(232,93,117,.35)"; ctx.fill(ell(w * .02, w * .08, w * .06, w * .04));
