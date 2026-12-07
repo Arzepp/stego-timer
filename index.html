@@ -248,7 +248,7 @@
     const headDeg = headX / R * 180 / Math.PI;
     $("plants").innerHTML = ""; plants = [];
     for (let i = 0; i < N; i++) {
-      const deg = headDeg + 360 * (i + 1) / N;   // last plant is eaten exactly at the end of the lap
+      const deg = headDeg + 360 * i / N;   // plant 0 sits at the mouth and is the first bite
       const pos = el("g", { transform: `rotate(${deg} ${CX} ${CY}) translate(${CX} ${CY - R})` }, $("plants"));
       const g = el("g", { class: "plant" }, pos);
       plantShapes[i % plantShapes.length](g);
@@ -388,7 +388,7 @@
     const deg = p * 360;
     $("dinoPos").setAttribute("transform", `rotate(${deg} ${CX} ${CY}) translate(${CX} ${CY - R})`);
     $("arc").setAttribute("stroke-dashoffset", 100 - p * 100);
-    for (const pl of plants) pl.g.classList.toggle("eaten", deg >= pl.deg - 0.001);
+    for (const pl of plants) pl.g.classList.toggle("eaten", e > 0 && deg >= pl.deg - 0.001);
     $("time").textContent = done ? "Done!" : fmt(settings.durMs - e);
     $("sub").textContent = done ? "ALL EATEN" : running ? "MUNCHING" : e > 0 ? "PAUSED" : "READY";
     if (running && p >= 1) finish();
