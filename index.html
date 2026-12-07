@@ -146,7 +146,7 @@
     <div class="setting">
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
-    <div style="text-align:right; font-size:.7rem; opacity:.45; margin:-4px 0 8px">version 7</div>
+    <div style="text-align:right; font-size:.7rem; opacity:.45; margin:-4px 0 8px">version 8</div>
   </details>
 
 <canvas id="confetti" aria-hidden="true" style="position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -438,7 +438,7 @@
     const bits = [];
     const n = reduce ? 40 : 160;
     for (let i = 0; i < n; i++) {
-      const a = -Math.PI / 2 + (Math.random() - .5) * Math.PI * 1.3, sp = 6 + Math.random() * 9;
+      const a = -Math.PI / 2 + (Math.random() - .5) * Math.PI * 1.3, sp = 4 + Math.random() * 6;
       bits.push({ x: ox, y: oy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 3, rot: Math.random() * 6, vr: (Math.random() - .5) * .35,
         w: 6 + Math.random() * 6, h: 4 + Math.random() * 5, shape: Math.random() < .3 ? "c" : "r", col: cols[i % cols.length], wob: Math.random() * 6 });
     }
@@ -447,15 +447,15 @@
       const t = now - t0; ctx.clearRect(0, 0, W, H);
       let alive = 0;
       for (const b of bits) {
-        b.vy += .28; b.vx *= .985; b.vy *= .985; b.x += b.vx + Math.sin((t / 200) + b.wob) * .6; b.y += b.vy; b.rot += b.vr;
+        b.vy += .1; b.vx *= .98; b.vy *= .985; if (b.vy > 1.8) b.vy = 1.8; b.x += b.vx + Math.sin((t / 350) + b.wob) * .8; b.y += b.vy; b.rot += b.vr;
         if (b.y > H + 20) continue; alive++;
         ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.rot); ctx.fillStyle = b.col;
-        ctx.globalAlpha = t > 3200 ? Math.max(0, 1 - (t - 3200) / 800) : 1;
+        ctx.globalAlpha = t > 7000 ? Math.max(0, 1 - (t - 7000) / 1000) : 1;
         if (b.shape === "c") { ctx.beginPath(); ctx.arc(0, 0, b.w / 2.4, 0, 7); ctx.fill(); }
         else ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h * Math.abs(Math.cos(t / 150 + b.wob)) + 1);
         ctx.restore();
       }
-      if (alive && t < 4000) requestAnimationFrame(step); else ctx.clearRect(0, 0, W, H);
+      if (alive && t < 8000) requestAnimationFrame(step); else ctx.clearRect(0, 0, W, H);
     })(t0);
   }
   function chime() {
