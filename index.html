@@ -146,6 +146,7 @@
     <div class="setting">
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
+    <div style="text-align:right; font-size:.7rem; opacity:.45; margin:-4px 0 8px">version 6</div>
   </details>
 
 <script>
@@ -491,10 +492,18 @@
     const inp = $(id);
     const selectAll = () => setTimeout(() => { try { inp.setSelectionRange(0, inp.value.length); } catch (e) { inp.select(); } }, 0);
     inp.addEventListener("focus", selectAll);
-    // when the box already has focus, stop the tap from moving the cursor and reselect everything
-    const reselect = e => { if (document.activeElement === inp) { e.preventDefault(); selectAll(); } };
-    inp.addEventListener("touchstart", reselect, { passive: false });
-    inp.addEventListener("mousedown", reselect);
+    // touch: iOS places the cursor when the finger lifts, so take over the tap end ourselves
+    let startY = 0;
+    inp.addEventListener("touchstart", e => { startY = e.touches[0].clientY; }, { passive: true });
+    inp.addEventListener("touchend", e => {
+      if (Math.abs(e.changedTouches[0].clientY - startY) > 10) return;   // was a scroll, not a tap
+      e.preventDefault();
+      inp.focus();
+      const sel = () => { try { inp.setSelectionRange(0, inp.value.length); } catch (err) { inp.select(); } };
+      sel(); setTimeout(sel, 0); setTimeout(sel, 80);
+    }, { passive: false });
+    // mouse: when the box already has focus, stop the click moving the cursor
+    inp.addEventListener("mousedown", e => { if (document.activeElement === inp) { e.preventDefault(); selectAll(); } });
     inp.addEventListener("mouseup", e => e.preventDefault());
     inp.addEventListener("input", () => { inp.value = inp.value.replace(/\D/g, ""); });
     inp.addEventListener("keydown", e => { if (e.key === "Enter") { inp.blur(); $("setCustom").click(); } });
