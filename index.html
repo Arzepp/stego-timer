@@ -491,7 +491,11 @@
     const inp = $(id);
     const selectAll = () => setTimeout(() => { try { inp.setSelectionRange(0, inp.value.length); } catch (e) { inp.select(); } }, 0);
     inp.addEventListener("focus", selectAll);
-    inp.addEventListener("click", selectAll);
+    // when the box already has focus, stop the tap from moving the cursor and reselect everything
+    const reselect = e => { if (document.activeElement === inp) { e.preventDefault(); selectAll(); } };
+    inp.addEventListener("touchstart", reselect, { passive: false });
+    inp.addEventListener("mousedown", reselect);
+    inp.addEventListener("mouseup", e => e.preventDefault());
     inp.addEventListener("input", () => { inp.value = inp.value.replace(/\D/g, ""); });
     inp.addEventListener("keydown", e => { if (e.key === "Enter") { inp.blur(); $("setCustom").click(); } });
   });
