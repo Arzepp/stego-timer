@@ -123,8 +123,8 @@
   <div class="row" id="presets"></div>
   <div class="row">
     <label class="custom">Custom
-      <input id="cm" type="number" min="0" max="999" inputmode="numeric" value="3" aria-label="minutes">m
-      <input id="cs" type="number" min="0" max="59" inputmode="numeric" value="0" aria-label="seconds">s
+      <input id="cm" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="3" aria-label="minutes" autocomplete="off">m
+      <input id="cs" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="0" aria-label="seconds" autocomplete="off">s
       <button id="setCustom">Set</button>
     </label>
   </div>
@@ -487,6 +487,14 @@
     const m = Math.max(0, parseInt($("cm").value || "0", 10)), s = Math.min(59, Math.max(0, parseInt($("cs").value || "0", 10)));
     setDuration((m * 60 + s) * 1000);
   };
+  ["cm", "cs"].forEach(id => {
+    const inp = $(id);
+    const selectAll = () => setTimeout(() => { try { inp.setSelectionRange(0, inp.value.length); } catch (e) { inp.select(); } }, 0);
+    inp.addEventListener("focus", selectAll);
+    inp.addEventListener("click", selectAll);
+    inp.addEventListener("input", () => { inp.value = inp.value.replace(/\D/g, ""); });
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") { inp.blur(); $("setCustom").click(); } });
+  });
   $("sound").checked = settings.sound;
   $("sound").onchange = e => { settings.sound = e.target.checked; save(); };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { draw(); if (running) lockScreen(true); } });
