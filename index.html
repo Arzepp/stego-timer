@@ -146,7 +146,7 @@
     <div class="setting">
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
-    <div style="text-align:right; font-size:.7rem; opacity:.45; margin:-4px 0 8px">version 9</div>
+    <div style="text-align:right; font-size:.7rem; opacity:.45; margin:-4px 0 8px">version 10</div>
   </details>
 
 <canvas id="confetti" aria-hidden="true" style="position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -446,21 +446,60 @@
     const nb = reduce ? 3 : 7;
     for (let i = 0; i < nb; i++) {
       const w = 34 + Math.random() * 12;
-      balloons.push({ x: W * (i + .5) / nb + (Math.random() - .5) * 30, y: -w * 2.8, w, delay: Math.random() * 1400,
+      balloons.push({ x: W * (i + .5) / nb + (Math.random() - .5) * 30, y: -w * 3.2, w, delay: Math.random() * 1400,
         vy: 1.7 + Math.random() * .7, wob: Math.random() * 6, col: cols[(i * 3 + 2) % cols.length] });
     }
+    const KINDS = ["trex", "trike", "stego", "bronto"];
+    balloons.forEach((bl, i) => { bl.kind = KINDS[i % 4]; bl.w += 12; });
+    const fillDark = (col, path) => { ctx.fillStyle = col; ctx.fill(path); ctx.fillStyle = "rgba(0,0,0,.22)"; ctx.fill(path); };
+    const ell = (x, y, rx, ry, rot = 0) => { const p = new Path2D(); p.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); return p; };
+    const tri = (pts) => { const p = new Path2D(); p.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) p.lineTo(pts[i], pts[i + 1]); p.closePath(); return p; };
     const drawBalloon = (b, t) => {
-      const sway = Math.sin(t / 600 + b.wob);
+      const sway = Math.sin(t / 600 + b.wob), w = b.w, col = b.col;
       ctx.save(); ctx.translate(b.x + sway * 14, b.y); ctx.rotate(sway * .12);
-      const rx = b.w / 2, ry = b.w * .6;
+      const knotY = w * .36;
+      // string + knot
       ctx.strokeStyle = "rgba(31,42,51,.45)"; ctx.lineWidth = 1.5; ctx.beginPath();
-      ctx.moveTo(0, ry + 5);
-      ctx.bezierCurveTo(-8, ry + 20, 8, ry + 32, -2, ry + 48); ctx.stroke();
-      ctx.fillStyle = b.col;
-      ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, 7); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(-4, ry + 6); ctx.lineTo(4, ry + 6); ctx.lineTo(0, ry - 2); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = "rgba(255,255,255,.4)";
-      ctx.beginPath(); ctx.ellipse(-rx * .4, -ry * .4, rx * .18, ry * .28, -.5, 0, 7); ctx.fill();
+      ctx.moveTo(0, knotY + 6); ctx.bezierCurveTo(-8, knotY + 22, 8, knotY + 34, -2, knotY + 50); ctx.stroke();
+      ctx.fillStyle = col; ctx.fill(tri([-4, knotY + 7, 4, knotY + 7, 0, knotY - 2]));
+      // back pieces
+      if (b.kind === "trike") {
+        fillDark(col, ell(-w * .22, -w * .08, w * .42, w * .42));
+        ctx.fillStyle = "rgba(255,255,255,.35)";
+        [[-2.3], [-1.7], [-1.1], [-.5]].forEach(([a]) => ctx.fill(ell(-w * .22 + Math.cos(a) * w * .31, -w * .08 + Math.sin(a) * w * .31, w * .05, w * .05)));
+      }
+      if (b.kind === "stego") {
+        fillDark(col, tri([-w * .42, -w * .1, -w * .34, -w * .42, -w * .18, -w * .24]));
+        fillDark(col, tri([-w * .2, -w * .3, -w * .08, -w * .56, w * .04, -w * .32]));
+      }
+      // head: cranium + snout
+      ctx.fillStyle = col;
+      const cr = b.kind === "bronto" ? .34 : .4;
+      ctx.fill(ell(-w * .06, -w * .02, w * cr, w * (cr - .03)));
+      ctx.fill(ell(w * .22, w * .08, w * (b.kind === "bronto" ? .24 : .3), w * (b.kind === "trex" ? .2 : .17)));
+      if (b.kind === "trex") {
+        fillDark(col, ell(-w * .02, -w * .26, w * .16, w * .045));
+        ctx.fillStyle = "#fff";
+        [.1, .22, .34].forEach(x => ctx.fill(tri([w * x, w * .2, w * (x + .07), w * .2, w * (x + .035), w * .28])));
+      }
+      if (b.kind === "trike") {
+        ctx.fillStyle = "#F2DDB0"; ctx.fill(tri([-w * .12, -w * .22, w * .2, -w * .62, w * .02, -w * .18]));
+        ctx.fillStyle = "#FFF3D6"; ctx.fill(tri([w * .02, -w * .2, w * .34, -w * .58, w * .14, -w * .14]));
+        ctx.fill(tri([w * .38, -w * .04, w * .46, -w * .24, w * .48, -w * .02]));
+      }
+      if (b.kind === "bronto") {
+        ctx.fillStyle = "rgba(0,0,0,.18)";
+        [[-.2, -.14, .06], [-.04, -.24, .045], [-.26, .06, .04]].forEach(([x, y, r]) => ctx.fill(ell(w * x, w * y, w * r, w * r)));
+      }
+      // face
+      ctx.fillStyle = "#1F2A33"; ctx.fill(ell(w * .08, -w * .1, w * .065, w * .075));
+      ctx.fillStyle = "#fff"; ctx.fill(ell(w * .1, -w * .125, w * .022, w * .022));
+      ctx.fillStyle = "#1F2A33"; ctx.fill(ell(w * .42, w * .02, w * .022, w * .018));
+      ctx.strokeStyle = "#1F2A33"; ctx.lineWidth = Math.max(1.2, w * .03); ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(w * .18, w * .17); ctx.quadraticCurveTo(w * .3, w * .24, w * .42, w * .14); ctx.stroke();
+      // cheek + shine
+      ctx.fillStyle = "rgba(232,93,117,.35)"; ctx.fill(ell(w * .02, w * .08, w * .06, w * .04));
+      ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.fill(ell(-w * .24, -w * .2, w * .06, w * .11, -.5));
       ctx.restore();
     };
     const t0 = performance.now();
@@ -471,7 +510,7 @@
       for (const b of balloons) {
         if (t < b.delay) { alive++; continue; }
         b.y += b.vy;
-        if (b.y - b.w > H) continue; alive++;
+        if (b.y - b.w * 1.5 > H) continue; alive++;
         ctx.globalAlpha = fade; drawBalloon(b, t);
       }
       for (const b of bits) {
