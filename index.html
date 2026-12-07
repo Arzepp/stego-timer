@@ -146,7 +146,7 @@
     <div class="setting">
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
-    <div style="text-align:right; font-size:.7rem; opacity:.45; margin:-4px 0 8px">version 8</div>
+    <div style="text-align:right; font-size:.7rem; opacity:.45; margin:-4px 0 8px">version 9</div>
   </details>
 
 <canvas id="confetti" aria-hidden="true" style="position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -442,20 +442,48 @@
       bits.push({ x: ox, y: oy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 3, rot: Math.random() * 6, vr: (Math.random() - .5) * .35,
         w: 6 + Math.random() * 6, h: 4 + Math.random() * 5, shape: Math.random() < .3 ? "c" : "r", col: cols[i % cols.length], wob: Math.random() * 6 });
     }
+    const balloons = [];
+    const nb = reduce ? 3 : 7;
+    for (let i = 0; i < nb; i++) {
+      const w = 34 + Math.random() * 12;
+      balloons.push({ x: W * (i + .5) / nb + (Math.random() - .5) * 30, y: -w * 2.8, w, delay: Math.random() * 1400,
+        vy: 1.7 + Math.random() * .7, wob: Math.random() * 6, col: cols[(i * 3 + 2) % cols.length] });
+    }
+    const drawBalloon = (b, t) => {
+      const sway = Math.sin(t / 600 + b.wob);
+      ctx.save(); ctx.translate(b.x + sway * 14, b.y); ctx.rotate(sway * .12);
+      const rx = b.w / 2, ry = b.w * .6;
+      ctx.strokeStyle = "rgba(31,42,51,.45)"; ctx.lineWidth = 1.5; ctx.beginPath();
+      ctx.moveTo(0, ry + 5);
+      ctx.bezierCurveTo(-8, ry + 20, 8, ry + 32, -2, ry + 48); ctx.stroke();
+      ctx.fillStyle = b.col;
+      ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-4, ry + 6); ctx.lineTo(4, ry + 6); ctx.lineTo(0, ry - 2); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,.4)";
+      ctx.beginPath(); ctx.ellipse(-rx * .4, -ry * .4, rx * .18, ry * .28, -.5, 0, 7); ctx.fill();
+      ctx.restore();
+    };
     const t0 = performance.now();
     (function step(now) {
       const t = now - t0; ctx.clearRect(0, 0, W, H);
       let alive = 0;
+      const fade = t > 9000 ? Math.max(0, 1 - (t - 9000) / 1000) : 1;
+      for (const b of balloons) {
+        if (t < b.delay) { alive++; continue; }
+        b.y += b.vy;
+        if (b.y - b.w > H) continue; alive++;
+        ctx.globalAlpha = fade; drawBalloon(b, t);
+      }
       for (const b of bits) {
         b.vy += .1; b.vx *= .98; b.vy *= .985; if (b.vy > 1.8) b.vy = 1.8; b.x += b.vx + Math.sin((t / 350) + b.wob) * .8; b.y += b.vy; b.rot += b.vr;
         if (b.y > H + 20) continue; alive++;
         ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.rot); ctx.fillStyle = b.col;
-        ctx.globalAlpha = t > 7000 ? Math.max(0, 1 - (t - 7000) / 1000) : 1;
+        ctx.globalAlpha = Math.min(fade, t > 7000 ? Math.max(0, 1 - (t - 7000) / 1000) : 1);
         if (b.shape === "c") { ctx.beginPath(); ctx.arc(0, 0, b.w / 2.4, 0, 7); ctx.fill(); }
         else ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h * Math.abs(Math.cos(t / 150 + b.wob)) + 1);
         ctx.restore();
       }
-      if (alive && t < 8000) requestAnimationFrame(step); else ctx.clearRect(0, 0, W, H);
+      if (alive && t < 10000) requestAnimationFrame(step); else ctx.clearRect(0, 0, W, H);
     })(t0);
   }
   function chime() {
