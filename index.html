@@ -26,7 +26,7 @@
     -webkit-tap-highlight-color: transparent;
   }
   h1{font-size:1.15rem; margin:4px 0 0; letter-spacing:.02em; opacity:.8; font-weight:800}
-  #stage{width:min(92vw, 62vh, 480px); aspect-ratio:1; margin:6px 0 4px}
+  #stage{width:min(94vw, 64vh, 500px); aspect-ratio:1; margin:2px 0 0}
   svg{width:100%; height:100%; display:block; overflow:visible}
 
   /* dinosaur colours */
@@ -85,6 +85,10 @@
   .picker{position:relative; width:36px; height:36px; border-radius:50%; overflow:hidden;
     background:conic-gradient(#f44,#fd4,#4d4,#4dd,#44f,#d4d,#f44); border:3px solid rgba(255,255,255,.9)}
   .picker input{position:absolute; inset:-8px; width:60px; height:60px; opacity:0; cursor:pointer}
+  .dinos{display:grid; grid-template-columns:repeat(4,1fr); gap:8px}
+  .dbtn{display:flex; flex-direction:column; align-items:center; gap:2px; padding:8px 4px 6px; border-radius:16px; background:rgba(255,255,255,.8); font-size:.72rem}
+  .dbtn svg{width:100%; height:44px}
+  .dbtn.on{box-shadow:0 0 0 3px #1F2A33}
   .toggle{display:flex; align-items:center; gap:10px; font-weight:800}
   .toggle input{width:22px; height:22px; accent-color:var(--dino-dark)}
   @media (prefers-reduced-motion: reduce){
@@ -93,10 +97,10 @@
 </style>
 </head>
 <body>
-  <h1>Stego Timer</h1>
+  <h1 id="title">Stego Timer</h1>
 
   <div id="stage">
-    <svg id="svg" viewBox="22 22 356 356" aria-label="Stegosaurus timer">
+    <svg id="svg" viewBox="-8 -8 416 416" aria-label="Stegosaurus timer">
       <g id="sky"></g>
       <!-- planet -->
       <circle cx="200" cy="200" r="104" fill="var(--ground-edge)"/>
@@ -127,13 +131,17 @@
   </div>
 
   <details>
-    <summary>🎨 Colours &amp; sound</summary>
+    <summary>🦕 Dinosaur, colours &amp; sound</summary>
+    <div class="setting">
+      <div class="label">Dinosaur</div>
+      <div class="dinos" id="dinoPick"></div>
+    </div>
     <div class="setting">
       <div class="label">Background</div>
       <div class="swatches" id="bgSw"></div>
     </div>
     <div class="setting">
-      <div class="label">Stegosaurus</div>
+      <div class="label">Dinosaur colour</div>
       <div class="swatches" id="dinoSw"></div>
     </div>
     <div class="setting">
@@ -146,8 +154,6 @@
   const NS = "http://www.w3.org/2000/svg";
   const CX = 200, CY = 200, R = 104;          // planet radius = where feet touch
   const N = 12;                                // plants per lap
-  const HEAD_X = 58;                           // how far ahead of the feet the mouth is
-  const HEAD_DEG = HEAD_X / R * 180 / Math.PI;
   const PRESETS = [1, 2, 5, 10, 15, 30];
   const BG_SWATCHES = ["#BFE3F2", "#FCE7B2", "#F9C9D4", "#D9CCF5", "#CDEBC5", "#2B3A55"];
   const DINO_SWATCHES = ["#6BBF59", "#F28C38", "#8E6CE0", "#3FA7D6", "#E85D75", "#F2C230"];
@@ -161,7 +167,7 @@
   };
 
   /* ---------- settings ---------- */
-  let settings = { bg: BG_SWATCHES[0], dino: DINO_SWATCHES[0], durMs: 5 * 60000, sound: true };
+  let settings = { bg: BG_SWATCHES[0], dino: DINO_SWATCHES[0], durMs: 5 * 60000, sound: true, kind: "stego" };
   try { Object.assign(settings, JSON.parse(localStorage.getItem("stegoTimer") || "{}")); } catch (e) {}
   const save = () => { try { localStorage.setItem("stegoTimer", JSON.stringify(settings)); } catch (e) {} };
 
@@ -205,7 +211,6 @@
   })();
 
   /* ---------- plants ---------- */
-  const plants = [];
   const plantShapes = [
     g => { // fern
       el("rect", { x: -1.6, y: -26, width: 3.2, height: 26, rx: 1.6, fill: "#3E9B4F" }, g);
@@ -239,46 +244,132 @@
       el("circle", { cx: 0, cy: -22, r: 2.6, fill: "#F28C38" }, g);
     }
   ];
-  for (let i = 0; i < N; i++) {
-    const deg = HEAD_DEG + 360 * (i + 1) / N;   // last plant is eaten exactly at the end of the lap
-    const pos = el("g", { transform: `rotate(${deg} ${CX} ${CY}) translate(${CX} ${CY - R})` }, $("plants"));
-    const g = el("g", { class: "plant" }, pos);
-    plantShapes[i % plantShapes.length](g);
-    plants.push({ deg: deg - HEAD_DEG, g });    // deg = dino angle at which it gets eaten
+  let plants = [];
+  function buildPlants(headX) {
+    const headDeg = headX / R * 180 / Math.PI;
+    $("plants").innerHTML = ""; plants = [];
+    for (let i = 0; i < N; i++) {
+      const deg = headDeg + 360 * (i + 1) / N;   // last plant is eaten exactly at the end of the lap
+      const pos = el("g", { transform: `rotate(${deg} ${CX} ${CY}) translate(${CX} ${CY - R})` }, $("plants"));
+      const g = el("g", { class: "plant" }, pos);
+      plantShapes[i % plantShapes.length](g);
+      plants.push({ deg: deg - headDeg, g });    // dino angle at which it gets eaten
+    }
   }
 
-  /* ---------- stegosaurus (flat, facing right, feet at y=0) ---------- */
+  /* ---------- dinosaurs (flat, facing right, feet at y=0) ---------- */
+  const HORN = "#FFF3D6", HORN2 = "#F2DDB0", INK = "#1F2A33";
+  const eye = (g, x, y) => { el("circle", { cx: x, cy: y, r: 2.4, fill: INK }, g); el("circle", { cx: x + .8, cy: y - .8, r: .8, fill: "#fff" }, g); };
+  const smile = (g, x, y) => el("path", { d: `M${x} ${y} Q${x + 3} ${y + 1} ${x + 6} ${y - 1}`, stroke: INK, "stroke-width": 1.4, fill: "none", "stroke-linecap": "round" }, g);
+
+  const DINOS = {
+    stego: { name: "Stegosaurus", title: "Stego Timer", headX: 58, draw(d) {
+      el("rect", { class: "leg legB d-dark", x: -24, y: -26, width: 10, height: 26, rx: 4.5 }, d);
+      el("rect", { class: "leg legA d-dark", x: 16, y: -26, width: 10, height: 26, rx: 4.5 }, d);
+      const tail = el("g", { class: "tail" }, d);
+      el("path", { class: "d-dark", d: "M-62 -28 L-72 -42 L-56 -31 Z" }, tail);
+      el("path", { class: "d-dark", d: "M-52 -32 L-58 -47 L-46 -35 Z" }, tail);
+      el("path", { class: "d-main", d: "M-22 -46 C-42 -44 -58 -34 -74 -20 C-54 -22 -38 -22 -20 -24 Z" }, tail);
+      const bodyRx = 34, bodyRy = 21, bodyCy = -36;
+      [[-24, 13], [-12, 20], [1, 23], [14, 19], [25, 12]].forEach(([x, h]) => {
+        const surf = bodyCy - bodyRy * Math.sqrt(Math.max(0, 1 - (x / bodyRx) ** 2)) + 5;
+        el("path", { class: "d-dark", d: `M${x - 7} ${surf} L${x - 6} ${surf - h * .6} L${x} ${surf - h} L${x + 6} ${surf - h * .6} L${x + 7} ${surf} Z` }, d);
+      });
+      el("path", { class: "d-main", d: "M22 -50 C36 -46 44 -36 47 -22 L35 -17 C33 -26 28 -31 18 -31 Z" }, d);
+      el("ellipse", { class: "d-main", cx: 0, cy: bodyCy, rx: bodyRx, ry: bodyRy }, d);
+      el("ellipse", { class: "d-light", cx: 3, cy: -24, rx: 25, ry: 7.5 }, d);
+      el("rect", { class: "leg legA d-main", x: -16, y: -28, width: 11, height: 28, rx: 5 }, d);
+      el("rect", { class: "leg legB d-main", x: 22, y: -28, width: 11, height: 28, rx: 5 }, d);
+      const head = el("g", { class: "head" }, d);
+      el("ellipse", { class: "d-main", cx: 49, cy: -17, rx: 13, ry: 8.5 }, head);
+      eye(head, 52, -20); smile(head, 55, -13);
+      el("circle", { class: "d-light", cx: 45, cy: -14, r: 2.4, opacity: .8 }, head);
+    }},
+    trike: { name: "Triceratops", title: "Trike Timer", headX: 66, draw(d) {
+      el("rect", { class: "leg legB d-dark", x: -28, y: -24, width: 12, height: 24, rx: 5 }, d);
+      el("rect", { class: "leg legA d-dark", x: 10, y: -24, width: 12, height: 24, rx: 5 }, d);
+      const tail = el("g", { class: "tail" }, d);
+      el("path", { class: "d-main", d: "M-28 -42 C-46 -40 -58 -32 -68 -22 C-52 -24 -40 -24 -26 -26 Z" }, tail);
+      el("ellipse", { class: "d-main", cx: -4, cy: -34, rx: 33, ry: 20 }, d);
+      el("ellipse", { class: "d-light", cx: -2, cy: -23, rx: 24, ry: 7 }, d);
+      el("rect", { class: "leg legA d-main", x: -20, y: -26, width: 13, height: 26, rx: 6 }, d);
+      el("rect", { class: "leg legB d-main", x: 16, y: -26, width: 13, height: 26, rx: 6 }, d);
+      // frill
+      el("circle", { class: "d-dark", cx: 32, cy: -36, r: 19 }, d);
+      [[-62], [-30], [0], [30]].forEach(([a]) => {
+        const r = a * Math.PI / 180;
+        el("circle", { class: "d-light", cx: 32 + Math.cos(r - Math.PI / 2) * 13, cy: -36 + Math.sin(r - Math.PI / 2) * 13, r: 2.6 }, d);
+      });
+      const head = el("g", { class: "head" }, d);
+      el("path", { fill: HORN2, d: "M38 -33 L55 -54 L43 -31 Z" }, head);
+      el("path", { fill: HORN, d: "M43 -32 L63 -52 L48 -29 Z" }, head);
+      el("ellipse", { class: "d-main", cx: 47, cy: -23, rx: 16, ry: 11 }, head);
+      el("path", { class: "d-main", d: "M58 -29 L70 -20 L58 -15 Z" }, head);
+      el("path", { fill: HORN, d: "M57 -31 L61 -41 L62 -30 Z" }, head);
+      eye(head, 49, -26); smile(head, 56, -17);
+    }},
+    trex: { name: "T. rex", title: "T. rex Timer", headX: 60, draw(d) {
+      const far = el("g", { class: "leg legB" }, d);
+      el("ellipse", { class: "d-dark", cx: -14, cy: -36, rx: 11, ry: 14 }, far);
+      el("rect", { class: "d-dark", x: -18, y: -30, width: 9, height: 30, rx: 4 }, far);
+      el("rect", { class: "d-dark", x: -18, y: -5, width: 18, height: 5, rx: 2.5 }, far);
+      const tail = el("g", { class: "tail" }, d);
+      el("path", { class: "d-main", d: "M-24 -60 C-46 -58 -64 -52 -82 -42 C-62 -40 -44 -42 -24 -38 Z" }, tail);
+      el("path", { class: "d-main", d: "M8 -64 C16 -74 22 -78 30 -76 L34 -62 C26 -60 20 -56 16 -50 Z" }, d);
+      el("ellipse", { class: "d-main", cx: -6, cy: -50, rx: 30, ry: 19, transform: "rotate(-18 -6 -50)" }, d);
+      el("ellipse", { class: "d-light", cx: 4, cy: -44, rx: 17, ry: 8, transform: "rotate(-35 4 -44)" }, d);
+      el("path", { class: "d-dark", d: "M14 -50 L26 -46 L27 -42 L24 -42 L23 -44 L14 -46 Z" }, d);
+      const near = el("g", { class: "leg legA" }, d);
+      el("ellipse", { class: "d-main", cx: -4, cy: -40, rx: 12, ry: 15 }, near);
+      el("rect", { class: "d-main", x: -7, y: -32, width: 10, height: 32, rx: 4.5 }, near);
+      el("rect", { class: "d-main", x: -7, y: -5, width: 19, height: 5, rx: 2.5 }, near);
+      const head = el("g", { class: "head" }, d);
+      el("rect", { class: "d-main", x: 26, y: -72, width: 32, height: 9, rx: 4.5 }, head);
+      ["M33 -72 L35.5 -67.5 L38 -72 Z", "M40 -72 L42.5 -67.5 L45 -72 Z", "M47 -72 L49.5 -67.5 L52 -72 Z"].forEach(t => el("path", { fill: "#fff", d: t }, head));
+      el("rect", { class: "d-main", x: 22, y: -90, width: 40, height: 20, rx: 9 }, head);
+      el("rect", { class: "d-dark", x: 30, y: -89, width: 12, height: 3.5, rx: 1.75 }, head);
+      eye(head, 40, -81);
+      el("circle", { cx: 57, cy: -85, r: 1.1, fill: INK }, head);
+      el("path", { d: "M44 -71 L60 -71", stroke: INK, "stroke-width": 1.4, "stroke-linecap": "round" }, head);
+    }},
+    bronto: { name: "Brontosaurus", title: "Bronto Timer", headX: 60, draw(d) {
+      el("rect", { class: "leg legB d-dark", x: -30, y: -26, width: 12, height: 26, rx: 5 }, d);
+      el("rect", { class: "leg legA d-dark", x: 6, y: -26, width: 12, height: 26, rx: 5 }, d);
+      const tail = el("g", { class: "tail" }, d);
+      el("path", { class: "d-main", d: "M-34 -42 C-58 -40 -76 -30 -90 -12 C-72 -18 -54 -24 -32 -26 Z" }, tail);
+      el("path", { class: "d-main", d: "M12 -48 C28 -56 36 -72 40 -88 L51 -86 C47 -66 40 -48 24 -30 Z" }, d);
+      el("ellipse", { class: "d-main", cx: -8, cy: -34, rx: 34, ry: 20 }, d);
+      el("ellipse", { class: "d-light", cx: -6, cy: -22, rx: 25, ry: 7 }, d);
+      [[-20, -44, 4], [-6, -48, 3.2], [-30, -37, 2.6], [8, -44, 3]].forEach(([x, y, r]) => el("circle", { class: "d-dark", cx: x, cy: y, r }, d));
+      el("rect", { class: "leg legA d-main", x: -22, y: -28, width: 13, height: 28, rx: 6 }, d);
+      el("rect", { class: "leg legB d-main", x: 12, y: -28, width: 13, height: 28, rx: 6 }, d);
+      const head = el("g", { class: "head" }, d);
+      el("ellipse", { class: "d-main", cx: 50, cy: -89, rx: 12, ry: 7.5 }, head);
+      eye(head, 52, -92); smile(head, 55, -86);
+    }}
+  };
+
+  function setDino(kind) {
+    if (!DINOS[kind]) kind = "stego";
+    settings.kind = kind;
+    const d = $("dino"); d.innerHTML = "";
+    DINOS[kind].draw(d);
+    buildPlants(DINOS[kind].headX);
+    $("title").textContent = DINOS[kind].title;
+    document.title = DINOS[kind].title;
+    document.querySelectorAll(".dbtn").forEach(b => b.classList.toggle("on", b.dataset.kind === kind));
+  }
   (() => {
-    const d = $("dino");
-    // far-side legs
-    el("rect", { class: "leg legB d-dark", x: -24, y: -26, width: 10, height: 26, rx: 4.5 }, d);
-    el("rect", { class: "leg legA d-dark", x: 16, y: -26, width: 10, height: 26, rx: 4.5 }, d);
-    // tail with thagomizer spikes
-    const tail = el("g", { class: "tail" }, d);
-    el("path", { class: "d-dark", d: "M-62 -28 L-72 -42 L-56 -31 Z" }, tail);
-    el("path", { class: "d-dark", d: "M-52 -32 L-58 -47 L-46 -35 Z" }, tail);
-    el("path", { class: "d-main", d: "M-22 -46 C-42 -44 -58 -34 -74 -20 C-54 -22 -38 -22 -20 -24 Z" }, tail);
-    // back plates
-    const bodyRx = 34, bodyRy = 21, bodyCy = -36;
-    [[-24, 13], [-12, 20], [1, 23], [14, 19], [25, 12]].forEach(([x, h]) => {
-      const surf = bodyCy - bodyRy * Math.sqrt(Math.max(0, 1 - (x / bodyRx) ** 2)) + 5;
-      el("path", { class: "d-dark", d: `M${x - 7} ${surf} L${x - 6} ${surf - h * .6} L${x} ${surf - h} L${x + 6} ${surf - h * .6} L${x + 7} ${surf} Z` }, d);
-    });
-    // neck
-    el("path", { class: "d-main", d: "M22 -50 C36 -46 44 -36 47 -22 L35 -17 C33 -26 28 -31 18 -31 Z" }, d);
-    // body + belly
-    el("ellipse", { class: "d-main", cx: 0, cy: bodyCy, rx: bodyRx, ry: bodyRy }, d);
-    el("ellipse", { class: "d-light", cx: 3, cy: -24, rx: 25, ry: 7.5 }, d);
-    // near-side legs
-    el("rect", { class: "leg legA d-main", x: -16, y: -28, width: 11, height: 28, rx: 5 }, d);
-    el("rect", { class: "leg legB d-main", x: 22, y: -28, width: 11, height: 28, rx: 5 }, d);
-    // head
-    const head = el("g", { class: "head" }, d);
-    el("ellipse", { class: "d-main", cx: 49, cy: -17, rx: 13, ry: 8.5 }, head);
-    el("circle", { cx: 52, cy: -20, r: 2.4, fill: "#1F2A33" }, head);
-    el("circle", { cx: 52.8, cy: -20.8, r: .8, fill: "#fff" }, head);
-    el("path", { d: "M55 -13 Q58 -12 61 -14", stroke: "#1F2A33", "stroke-width": 1.4, fill: "none", "stroke-linecap": "round" }, head);
-    el("circle", { class: "d-light", cx: 45, cy: -14, r: 2.4, opacity: .8 }, head);
+    const box = $("dinoPick");
+    for (const k in DINOS) {
+      const b = document.createElement("button");
+      b.className = "dbtn"; b.dataset.kind = k; b.setAttribute("aria-label", DINOS[k].name);
+      const s = el("svg", { viewBox: "-94 -98 166 102" }, b);
+      DINOS[k].draw(el("g", {}, s));
+      const t = document.createElement("span"); t.textContent = DINOS[k].name; b.appendChild(t);
+      b.onclick = () => { setDino(k); save(); if (!running) draw(); };
+      box.appendChild(b);
+    }
   })();
 
   /* ---------- timer state ---------- */
@@ -402,7 +493,7 @@
   $("sound").onchange = e => { settings.sound = e.target.checked; save(); };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { draw(); if (running) lockScreen(true); } });
 
-  applyColours(); renderPresets(); draw(); updateButtons();
+  setDino(settings.kind); applyColours(); renderPresets(); draw(); updateButtons();
 })();
 </script>
 </body>
