@@ -177,7 +177,7 @@
     <div class="setting">
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
-    <div style="text-align:right; font-size:.7rem; opacity:.45; margin:-4px 0 8px">version 16</div>
+    <div style="text-align:right; font-size:.7rem; opacity:.45; margin:-4px 0 8px">version 17</div>
   </details>
 
 <canvas id="confetti" aria-hidden="true" style="position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -680,18 +680,21 @@
     const cs = getComputedStyle(document.documentElement);
     const cols = [settings.dino, cs.getPropertyValue("--dino-dark").trim(), "#F6C445", "#E85D75", "#3FA7D6", "#F28C38", "#8E6CE0", "#5DBB63"];
     const r = $("stage").getBoundingClientRect(), ox = r.left + r.width / 2, oy = r.top + r.height / 2;
+    const END = 16000, FADE = 1000;     // every celebration runs 16 s, fading out over the last second
     const bits = [];
     const n = style === "confetti" ? (reduce ? 40 : 160) : 0;
-    for (let i = 0; i < n; i++) {
-      const a = -Math.PI / 2 + (Math.random() - .5) * Math.PI * 1.3, sp = 4 + Math.random() * 6;
-      bits.push({ x: ox, y: oy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 3, rot: Math.random() * 6, vr: (Math.random() - .5) * .35,
-        w: 6 + Math.random() * 6, h: 4 + Math.random() * 5, shape: Math.random() < .3 ? "c" : "r", col: cols[i % cols.length], wob: Math.random() * 6 });
-    }
+    [0, 4000, 8000].forEach(born => {
+      for (let i = 0; i < n; i++) {
+        const a = -Math.PI / 2 + (Math.random() - .5) * Math.PI * 1.3, sp = 4 + Math.random() * 6;
+        bits.push({ born, x: ox, y: oy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 3, rot: Math.random() * 6, vr: (Math.random() - .5) * .35,
+          w: 6 + Math.random() * 6, h: 4 + Math.random() * 5, shape: Math.random() < .3 ? "c" : "r", col: cols[i % cols.length], wob: Math.random() * 6 });
+      }
+    });
     const balloons = [];
-    const nb = style === "balloons" ? (reduce ? 3 : 9) : 0;
+    const nb = style === "balloons" ? (reduce ? 4 : 16) : 0;
     for (let i = 0; i < nb; i++) {
       const w = 34 + Math.random() * 12;
-      balloons.push({ x: W * (i + .5) / nb + (Math.random() - .5) * 30, y: -w * 3.2, w, delay: Math.random() * 1400,
+      balloons.push({ x: W * (i + .5) / nb + (Math.random() - .5) * 30, y: -w * 3.2, w, delay: Math.random() * 1400 + (i % 2 ? 6000 : 0),
         vy: 1.7 + Math.random() * .7, wob: Math.random() * 6, col: cols[(i * 3 + 2) % cols.length] });
     }
     const KINDS = ["trex", "trike", "stego", "bronto"];
@@ -755,8 +758,8 @@
     };
     // fireworks
     const rockets = [], sparks = [];
-    if (style === "fireworks") for (let i = 0; i < (reduce ? 3 : 8); i++)
-      rockets.push({ x0: W * (.15 + Math.random() * .7), y1: H * (.1 + Math.random() * .3), delay: i * 620 + Math.random() * 300,
+    if (style === "fireworks") for (let i = 0; i < (reduce ? 6 : 16); i++)
+      rockets.push({ x0: W * (.15 + Math.random() * .7), y1: H * (.1 + Math.random() * .3), delay: i * (reduce ? 2200 : 820) + Math.random() * 300,
         dur: 800 + Math.random() * 300, col: cols[(i * 3 + 2) % cols.length], col2: cols[(i * 5 + 4) % cols.length], boom: false });
     // swinging monkeys
     const monkeys = [];
@@ -790,10 +793,12 @@
       ctx.restore();
       ctx.restore();
     };
-    const t0 = performance.now();
+    const t0 = performance.now(); let last = t0;
     (function step(now) {
       if (my !== celebToken) return;
       const t = now - t0; ctx.clearRect(0, 0, W, H);
+      const dt = Math.min(3, (now - last) / 16.667); last = now;   // frame-rate independent
+      const fade = t > END - FADE ? Math.max(0, (END - t) / FADE) : 1;
       let alive = 0;
       for (const r of rockets) {
         if (t < r.delay) { alive++; continue; }
@@ -801,7 +806,7 @@
         if (u < 1) {
           alive++;
           const e = 1 - (1 - u) * (1 - u), y = H + 10 - (H + 10 - r.y1) * e;
-          ctx.globalAlpha = 1; ctx.strokeStyle = r.col; ctx.lineWidth = 3; ctx.lineCap = "round";
+          ctx.globalAlpha = fade; ctx.strokeStyle = r.col; ctx.lineWidth = 3; ctx.lineCap = "round";
           ctx.beginPath(); ctx.moveTo(r.x0, y); ctx.lineTo(r.x0, y + 20); ctx.stroke();
           ctx.fillStyle = "#F6C445"; ctx.beginPath(); ctx.arc(r.x0, y, 3.5, 0, 7); ctx.fill();
         } else if (!r.boom) {
@@ -816,23 +821,23 @@
       }
       for (const p of sparks) {
         const age = t - p.born; if (age > p.max) continue; alive++;
-        ctx.globalAlpha = 1 - age / p.max;
+        ctx.globalAlpha = (1 - age / p.max) * fade;
         if (p.flash) { ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(p.x, p.y, 10 + age / 12, 0, 7); ctx.fill(); continue; }
-        p.vx *= .97; p.vy = p.vy * .97 + .045;
-        const px = p.x, py = p.y; p.x += p.vx; p.y += p.vy;
+        const k = Math.pow(.97, dt); p.vx *= k; p.vy = p.vy * k + .045 * dt;
+        const px = p.x, py = p.y; p.x += p.vx * dt; p.y += p.vy * dt;
         ctx.strokeStyle = p.col; ctx.lineWidth = 2.5; ctx.lineCap = "round";
         ctx.beginPath(); ctx.moveTo(px - p.vx * 3, py - p.vy * 3); ctx.lineTo(p.x, p.y); ctx.stroke();
         ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, 2.3, 0, 7); ctx.fill();
       }
-      if (t < 7800) for (const m of monkeys) {
+      if (t < END) for (const m of monkeys) {
         alive++;
         if (t < m.delay) continue;
         const tt = t - m.delay;
-        const grow = Math.min(1, tt / 700) * (t > 6800 ? Math.max(0, 1 - (t - 6800) / 900) : 1);
+        const grow = Math.min(1, tt / 700) * (t > END - 1100 ? Math.max(0, (END - 200 - t) / 900) : 1);
         const L = m.len * grow, ang = Math.sin(tt / 420 + m.phase) * Math.min(.45, 55 / Math.max(L, 1)) * Math.min(1, tt / 900);
         const hx = m.x + Math.sin(ang) * L, hy = Math.cos(ang) * L - 4;
         const cx = m.x + Math.sin(ang) * L * .45 + 8, cy = L * .5;
-        ctx.globalAlpha = 1; ctx.strokeStyle = "#3E9B4F"; ctx.lineWidth = 3; ctx.lineCap = "round";
+        ctx.globalAlpha = 1; ctx.strokeStyle = "#3E9B4F"; ctx.lineWidth = 3; ctx.lineCap = "round";   // monkeys exit by climbing, not fading
         ctx.beginPath(); ctx.moveTo(m.x, -4); ctx.quadraticCurveTo(cx, cy, hx, hy); ctx.stroke();
         ctx.fillStyle = "#5DBB63";
         for (let k = 1; k < 5; k++) {
@@ -840,23 +845,26 @@
         }
         if (grow > .1) drawMonkey(hx, hy, ang, m.hat, m.pom);
       }
-      const fade = t > 9000 ? Math.max(0, 1 - (t - 9000) / 1000) : 1;
       for (const b of balloons) {
         if (t < b.delay) { alive++; continue; }
-        b.y += b.vy;
+        b.y += b.vy * dt;
         if (b.y - b.w * 1.5 > H) continue; alive++;
         ctx.globalAlpha = fade; drawBalloon(b, t);
       }
       for (const b of bits) {
-        b.vy += .1; b.vx *= .98; b.vy *= .985; if (b.vy > 1.8) b.vy = 1.8; b.x += b.vx + Math.sin((t / 350) + b.wob) * .8; b.y += b.vy; b.rot += b.vr;
+        if (t < b.born) { alive++; continue; }
+        const age = t - b.born;
+        if (age > 8000) continue;
+        b.vy += .1 * dt; b.vx *= Math.pow(.98, dt); b.vy *= Math.pow(.985, dt); if (b.vy > 1.8) b.vy = 1.8;
+        b.x += (b.vx + Math.sin((t / 350) + b.wob) * .8) * dt; b.y += b.vy * dt; b.rot += b.vr * dt;
         if (b.y > H + 20) continue; alive++;
         ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.rot); ctx.fillStyle = b.col;
-        ctx.globalAlpha = Math.min(fade, t > 7000 ? Math.max(0, 1 - (t - 7000) / 1000) : 1);
+        ctx.globalAlpha = Math.min(fade, age > 7000 ? Math.max(0, 1 - (age - 7000) / 1000) : 1);
         if (b.shape === "c") { ctx.beginPath(); ctx.arc(0, 0, b.w / 2.4, 0, 7); ctx.fill(); }
         else ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h * Math.abs(Math.cos(t / 150 + b.wob)) + 1);
         ctx.restore();
       }
-      if (alive && t < 10000) requestAnimationFrame(step); else if (my === celebToken) ctx.clearRect(0, 0, W, H);
+      if (alive && t < END) requestAnimationFrame(step); else if (my === celebToken) ctx.clearRect(0, 0, W, H);
     })(t0);
   }
   function lullaby() {
