@@ -65,18 +65,43 @@
     transition:transform .1s, background .2s;
   }
   button:active{transform:scale(.95)}
-  #go{background:var(--dino); color:#fff; min-width:130px; font-size:1.15rem; padding:14px 26px}
-  #go.pause{background:var(--dino-dark)}
-  #reset{padding:14px 22px; font-size:1.15rem}
+  body{justify-content:center}
+  .row.main{margin:14px 0 8px}
+  #go{background:var(--dino); color:#fff; min-width:190px; font-size:1.5rem; padding:20px 40px}
+  .isRunning #go{visibility:hidden}
+  #reset{width:100%; padding:13px; background:rgba(31,42,51,.08)}
+  .row.left{justify-content:flex-start}
+  /* corner hold button: gear when idle, pause while running */
+  #corner{position:fixed; top:max(10px, env(safe-area-inset-top)); right:10px; width:48px; height:48px; padding:0; border-radius:50%;
+    background:transparent; color:var(--ink); opacity:.4; z-index:20; touch-action:none; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none}
+  #corner:active{transform:none}
+  #corner svg{position:absolute; inset:0; width:100%; height:100%; transform:rotate(-90deg)}
+  #corner .ringBg{fill:none}
+  #corner .ring{fill:none; stroke:var(--ink); stroke-width:3.5; stroke-linecap:round; stroke-dasharray:100 100; stroke-dashoffset:100; opacity:0}
+  #corner.holding{opacity:.9}
+  #corner.holding .ring{transition:stroke-dashoffset 2s linear; stroke-dashoffset:0; opacity:1}
+  #corner .ico{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:22px; line-height:1}
+  #corner .pauseIco{font-size:13px; letter-spacing:-1px; display:none}
+  .isRunning #corner .pauseIco{display:flex}
+  .isRunning #corner .gear{display:none}
+  /* grown-ups panel */
+  #sheetBack{position:fixed; inset:0; background:rgba(0,0,0,.35); opacity:0; pointer-events:none; transition:opacity .25s; z-index:30}
+  #sheetBack.open{opacity:1; pointer-events:auto}
+  #sheet{position:fixed; left:50%; bottom:0; width:min(100vw, 520px); max-height:86vh; overflow-y:auto; -webkit-overflow-scrolling:touch;
+    transform:translate(-50%, 105%); transition:transform .3s cubic-bezier(.2,.8,.2,1); z-index:31; color:#1F2A33;
+    background:#F7F5F0; border-radius:24px 24px 0 0; padding:6px 18px max(18px, env(safe-area-inset-bottom))}
+  #sheet.open{transform:translate(-50%, 0)}
+  .sheetHead{display:flex; align-items:center; justify-content:space-between; font-weight:800; font-size:1.05rem; padding:10px 0 6px; position:sticky; top:0; background:#F7F5F0; z-index:1}
+  #closeSheet{background:#1F2A33; color:#fff; padding:8px 18px}
+  #sheet .chip{background:rgba(31,42,51,.08)} #sheet .chip.on{background:#1F2A33; color:#fff}
+  #sheet .custom{background:rgba(31,42,51,.08)}
+  #ver{text-align:center; font-size:.72rem; font-weight:700; opacity:.45; padding:4px 0 2px}
   .chip{padding:8px 14px; font-size:.95rem}
   .chip.on{background:#1F2A33; color:#fff}
   .custom{color:#1F2A33; display:flex; align-items:center; gap:6px; background:rgba(255,255,255,.65); border-radius:999px; padding:4px 6px 4px 14px; font-weight:800}
   .custom input{width:3.2em; font:inherit; font-weight:800; text-align:center; border:0; border-radius:10px; padding:5px 2px; background:rgba(255,255,255,.9); color:#1F2A33}
   .custom button{padding:6px 12px; background:#1F2A33; color:#fff}
 
-  details{color:#1F2A33; margin-top:8px; width:min(92vw, 480px); background:rgba(255,255,255,.75); border-radius:20px; padding:4px 16px}
-  summary{cursor:pointer; font-weight:800; padding:10px 0; list-style:none; text-align:center}
-  summary::-webkit-details-marker{display:none}
   .setting{margin:6px 0 14px}
   .setting .label{font-weight:800; font-size:.9rem; opacity:.7; margin-bottom:6px}
   .swatches{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
@@ -142,26 +167,30 @@
     </svg>
   </div>
 
-  <div class="row">
-    <button id="go">Start</button>
-    <button id="reset">Reset</button>
-  </div>
+  <div class="row main"><button id="go">Start</button></div>
 
-  <div class="row mode">
-    <button id="dayBtn" class="chip">☀️ Daytime</button>
-    <button id="bedBtn" class="chip">🌙 Bedtime</button>
-  </div>
-  <div class="row" id="presets"></div>
-  <div class="row">
-    <label class="custom">Custom
-      <input id="cm" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="3" aria-label="minutes" autocomplete="off">m
-      <input id="cs" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="0" aria-label="seconds" autocomplete="off">s
-      <button id="setCustom">Set</button>
-    </label>
-  </div>
+  <button id="corner" aria-label="Hold for 2 seconds">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><circle class="ringBg" cx="24" cy="24" r="20"/><circle class="ring" cx="24" cy="24" r="20" pathLength="100"/></svg>
+    <span class="ico gear">⚙︎</span><span class="ico pauseIco">❚❚</span>
+  </button>
 
-  <details>
-    <summary>🦕 Dinosaur, colours &amp; sound</summary>
+  <div id="sheetBack"></div>
+  <div id="sheet" aria-hidden="true">
+    <div class="sheetHead"><span>Grown-ups</span><button id="closeSheet">Done</button></div>
+    <div class="row mode">
+      <button id="dayBtn" class="chip">☀️ Daytime</button>
+      <button id="bedBtn" class="chip">🌙 Bedtime</button>
+    </div>
+    <div class="setting"><div class="label">Time</div>
+      <div class="row left" id="presets"></div>
+      <div class="row left">
+        <label class="custom">Custom
+          <input id="cm" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="3" aria-label="minutes" autocomplete="off">m
+          <input id="cs" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="0" aria-label="seconds" autocomplete="off">s
+          <button id="setCustom">Set</button>
+        </label>
+      </div>
+    </div>
     <div class="setting">
       <div class="label">Dinosaur</div>
       <div class="dinos" id="dinoPick"></div>
@@ -177,8 +206,9 @@
     <div class="setting">
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
-  </details>
-  <div id="ver" style="margin-top:auto; padding-top:18px; font-size:.72rem; font-weight:700; color:var(--ink); opacity:.45">version 18</div>
+    <div class="setting"><button id="reset">Reset timer</button></div>
+    <div id="ver">version 19</div>
+  </div>
 
 <canvas id="confetti" aria-hidden="true" style="position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
 <script>
@@ -892,8 +922,8 @@
   }
   function updateButtons() {
     const go = $("go");
-    go.textContent = running ? "Pause" : done ? "Again" : elapsedBefore > 0 ? "Resume" : "Start";
-    go.classList.toggle("pause", running);
+    go.textContent = done ? "Again" : elapsedBefore > 0 && !running ? "Resume" : "Start";
+    document.body.classList.toggle("isRunning", running);
   }
   function setDuration(ms) {
     settings.durMs = Math.max(1000, ms); save(); reset(); renderPresets();
@@ -934,7 +964,27 @@
     make("dinoSw", DINO_SWATCHES, "dino");
   }
 
-  $("go").onclick = () => running ? pause() : start();
+  $("go").onclick = () => { if (!running) start(); };
+  // corner: hold 2 s -> open grown-ups panel, or pause while running
+  (() => {
+    const c = $("corner"), sheet = $("sheet"), back = $("sheetBack");
+    let holdT = 0;
+    const open = () => { sheet.classList.add("open"); back.classList.add("open"); sheet.setAttribute("aria-hidden", "false"); };
+    const close = () => { sheet.classList.remove("open"); back.classList.remove("open"); sheet.setAttribute("aria-hidden", "true"); };
+    const endHold = () => { clearTimeout(holdT); c.classList.remove("holding"); };
+    c.addEventListener("pointerdown", e => {
+      e.preventDefault(); endHold();
+      void c.offsetWidth; c.classList.add("holding");
+      holdT = setTimeout(() => {
+        endHold();
+        try { navigator.vibrate && navigator.vibrate(30); } catch (err) {}
+        if (running) pause(); else open();
+      }, 2000);
+    });
+    ["pointerup", "pointerleave", "pointercancel"].forEach(ev => c.addEventListener(ev, endHold));
+    c.addEventListener("contextmenu", e => e.preventDefault());
+    back.onclick = close; $("closeSheet").onclick = close;
+  })();
   $("reset").onclick = reset;
   $("setCustom").onclick = () => {
     const m = Math.max(0, parseInt($("cm").value || "0", 10)), s = Math.min(59, Math.max(0, parseInt($("cs").value || "0", 10)));
