@@ -221,7 +221,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 29</div>
+    <div id="ver">version 30</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -784,7 +784,7 @@
     lockScreen(false); updateButtons(); draw(); chime(); celebrateRandom();
     try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {}
   }
-  const PARTIES = ["confetti", "balloons", "fireworks", "monkeys", "crabs"];
+  const PARTIES = ["confetti", "balloons", "fireworks", "monkeys", "crabs", "pirates", "ballerinas", "elves"];
   let lastParty = "", celebToken = 0;
   function celebrateRandom() {
     const c = PARTIES.filter(p => p !== lastParty);
@@ -792,6 +792,7 @@
     document.body.dataset.party = lastParty;
     celebrate(lastParty);
   }
+  window.__celebrate = s => { document.body.dataset.party = s; celebrate(s); };
   function stopCelebration() {
     celebToken++;
     const cv = $("confetti"); cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); cv.style.display = "none";
@@ -921,13 +922,11 @@
     };
     // costumed crabs zigzagging up the screen
     const crabs = [];
-    const COSTUMES = ["pirate", "elf", "astronaut", "ballerina", "wizard", "chef", "firefighter", "princess", "cowboy", "superhero"];
     if (style === "crabs") {
-      const order = COSTUMES.slice().sort(() => Math.random() - .5);
       const nc = reduce ? 5 : 14;
       for (let i = 0; i < nc; i++) crabs.push({ x0: W * (.15 + Math.random() * .7), delay: i * (reduce ? 1500 : 560) + Math.random() * 300,
         speed: 80 + Math.random() * 30, amp: 28 + Math.random() * 32, per: 1700 + Math.random() * 900, ph: Math.random() * 6,
-        costume: order[i % order.length], col: ["#E8623F", "#F28C38", "#E85D75", "#D9483B"][i % 4], s: 2.1 + Math.random() * .4 });
+        costume: "none", col: ["#E8623F", "#F28C38", "#E85D75", "#D9483B"][i % 4], s: 2.1 + Math.random() * .4 });
     }
     const drawCrab = (x, y, t, c) => {
       ctx.save(); ctx.translate(x, y); ctx.scale(c.s, c.s);
@@ -977,6 +976,98 @@
       }
       ctx.restore();
     };
+    const SKINS = ["#F1C7A1", "#D9A07A", "#A86F4C", "#7A4B2E"];
+    const Fl = (path, col) => { ctx.fillStyle = col; ctx.fill(path); };
+    const Ln = (pts, col, lw) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]); ctx.stroke(); };
+    const Qd = (x0, y0, cx, cy, x1, y1, col, lw) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cx, cy, x1, y1); ctx.stroke(); };
+    const Rc = (x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); };
+
+    // ---- pirates: a ship sailing across on waves, firing gold coins ----
+    const pirates = style === "pirates" ? { coins: [], next: 900, skins: [pick(SKINS), pick(SKINS)] } : null;
+    const drawWaves = (wy, col, off, r) => {
+      ctx.fillStyle = col; ctx.beginPath();
+      for (let x = -2 * r + (off % (2 * r)); x < W + 2 * r; x += 2 * r) { ctx.moveTo(x + r, wy); ctx.arc(x, wy, r, 0, Math.PI, true); }
+      ctx.fill(); ctx.fillRect(0, wy, W, H - wy);
+    };
+    const drawShip = (x, y, rot, t, sk) => {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(1.45, 1.45);
+      Rc(-3, -86, 6, 82, "#6B4428");
+      Fl(tri([-3, -78, -3, -34, -34, -40]), "#F4F1EA");
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.moveTo(3, -80); ctx.quadraticCurveTo(46, -56, 3, -22); ctx.fill();
+      Rc(3, -98, 21, 13, "#1F2A33"); Fl(ell(11.5, -92.5, 2.6, 2.6), "#fff");
+      Ln([7, -88, 16, -97], "#fff", 1); Ln([7, -97, 16, -88], "#fff", 1);
+      // pirate 1: red bandana, eye patch, waving
+      Rc(28, -22, 14, 20, "#E85D75"); Rc(28, -17, 14, 2.5, "#fff"); Rc(28, -11, 14, 2.5, "#fff");
+      Ln([41, -18, 48, -34 + Math.sin(t / 140) * 4], sk[0], 3.6); Fl(ell(48, -35 + Math.sin(t / 140) * 4, 2.4, 2.4), sk[0]);
+      Fl(ell(35, -29, 7, 7), sk[0]);
+      ctx.fillStyle = "#D9483B"; ctx.beginPath(); ctx.arc(35, -29.5, 7.3, Math.PI, 0); ctx.fill(); Fl(tri([41, -31, 46, -34, 46, -27]), "#D9483B");
+      Fl(ell(37.6, -28.5, 2, 2), "#1F2A33"); Ln([31, -32.5, 41, -28], "#1F2A33", .8); Fl(ell(32.4, -28.5, .9, .9), "#1F2A33");
+      Qd(31.5, -25, 35, -22.5, 38.5, -25, "#1F2A33", 1);
+      // pirate 2: tricorn hat with a telescope
+      Rc(-42, -22, 14, 20, "#3FA7D6"); Rc(-42, -16, 14, 2.5, "#fff"); Rc(-42, -10, 14, 2.5, "#fff");
+      Fl(ell(-35, -29, 7, 7), sk[1]);
+      Fl(ell(-35, -36.5, 10, 2.8), "#1F2A33"); Fl(ell(-35, -38.5, 6, 4), "#1F2A33"); Fl(ell(-35, -38.5, 1.4, 1.4), "#fff");
+      Fl(ell(-37.4, -29, .9, .9), "#1F2A33"); Fl(ell(-32.6, -29, .9, .9), "#1F2A33");
+      Qd(-38, -25, -35, -22.5, -32, -25, "#1F2A33", 1);
+      Ln([-29, -20, -20, -32], "#F6C445", 3.4); Fl(ell(-20, -32.5, 2, 2), "#B07A4A");
+      // hull
+      Fl(tri([-62, -4, 62, -4, 50, 22, -50, 22]), "#8A5A3B"); Rc(-58, 3, 116, 4, "#B07A4A");
+      [-30, 0, 30].forEach(px => Fl(ell(px, 13, 3.2, 3.2), "#5A3A22"));
+      ctx.restore();
+    };
+
+    // ---- ballerinas: pirouetting on tiptoe with sparkles ----
+    const ballerinas = [], sparkles = [];
+    if (style === "ballerinas") {
+      const nbal = reduce ? 2 : 4;
+      for (let i = 0; i < nbal; i++) ballerinas.push({ fx: (i + .5) / nbal, base: H * (.6 + (i % 2) * .16), ph: Math.random() * 6, delay: i * 350,
+        skin: SKINS[(i + Math.floor(Math.random() * 4)) % 4], hair: ["#3B2A20", "#E0B04A", "#7A4B2E", "#1F2A33"][i % 4],
+        dress: ["#E85D75", "#8E6CE0", "#3FA7D6", "#F28C38"][i % 4], nextSp: 0 });
+    }
+    const drawBallerina = (x, y, sx, b) => {
+      ctx.save(); ctx.translate(x, y); ctx.scale(2.4 * sx, 2.4);
+      const tights = "#F7D6E0";
+      Ln([0, 0, 0, -20], tights, 3); Fl(ell(0, -.8, 1.8, 1.3), "#F4A6C1");
+      Ln([0, -20, 7, -14, 1, -10.5], tights, 3);
+      Fl(ell(0, -21, 14, 4), b.dress); Fl(ell(0, -21.8, 11, 2.6), "rgba(255,255,255,.45)");
+      Fl(tri([-4, -33, 4, -33, 3.5, -21, -3.5, -21]), b.dress);
+      Qd(-3.5, -31, -11, -46, 0, -49.5, b.skin, 2.2); Qd(3.5, -31, 11, -46, 0, -49.5, b.skin, 2.2);
+      Fl(ell(0, -38, 4.6, 5), b.skin);
+      ctx.fillStyle = b.hair; ctx.beginPath(); ctx.arc(0, -38.6, 4.9, Math.PI, 0); ctx.fill(); Fl(ell(0, -44.6, 2.5, 2.2), b.hair);
+      Fl(ell(-1.6, -37.4, .6, .6), "#1F2A33"); Fl(ell(1.6, -37.4, .6, .6), "#1F2A33");
+      Fl(ell(-2.8, -35.8, 1, .6), "rgba(232,93,117,.4)"); Fl(ell(2.8, -35.8, 1, .6), "rgba(232,93,117,.4)");
+      Qd(-1, -35.4, 0, -34.6, 1, -35.4, "#1F2A33", .5);
+      ctx.restore();
+    };
+    const drawSparkle = (x, y, r, col) => {
+      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x, y - r); ctx.quadraticCurveTo(x + r * .15, y - r * .15, x + r, y);
+      ctx.quadraticCurveTo(x + r * .15, y + r * .15, x, y + r); ctx.quadraticCurveTo(x - r * .15, y + r * .15, x - r, y);
+      ctx.quadraticCurveTo(x - r * .15, y - r * .15, x, y - r); ctx.fill();
+    };
+
+    // ---- elves: hopping across carrying presents ----
+    const elves = [];
+    if (style === "elves") for (let i = 0; i < (reduce ? 4 : 11); i++) elves.push({ dir: i % 2 ? -1 : 1, delay: i * (reduce ? 2600 : 1050) + Math.random() * 300,
+      speed: 70 + Math.random() * 30, lane: H * (.48 + Math.random() * .4), hopH: 22 + Math.random() * 18, hopP: 520 + Math.random() * 160,
+      skin: SKINS[i % 4], present: ["#E85D75", "#3FA7D6", "#8E6CE0", "#F28C38"][i % 4], ph: Math.random() });
+    const drawElf = (x, y, dir, e, squash) => {
+      ctx.save(); ctx.translate(x, y); ctx.scale(2.2 * dir, 2.2 * squash);
+      Fl(ell(-3, -1, 3, 1.6), "#2F7A3D"); Fl(ell(3.6, -1, 3, 1.6), "#2F7A3D"); Fl(ell(6.6, -2.4, 1, 1), "#F6C445");
+      Ln([-3, -1.5, -3, -11], "#fff", 3); Ln([3, -1.5, 3, -11], "#fff", 3);
+      [-4, -8].forEach(yy => { Ln([-4.4, yy, -1.6, yy], "#E85D75", 1.4); Ln([1.6, yy, 4.4, yy], "#E85D75", 1.4); });
+      Fl(tri([-8, -10, 8, -10, 5, -26, -5, -26]), "#3E9B4F"); Rc(-8, -11.6, 16, 1.8, "#F6C445");
+      Rc(-5.6, -19.2, 11.2, 2.4, "#1F2A33"); Rc(-1.6, -19.6, 3.2, 3.2, "#F6C445");
+      Rc(2, -24.5, 11, 9, e.present); Rc(6.6, -24.5, 1.8, 9, "#F6C445"); Rc(2, -20.9, 11, 1.8, "#F6C445");
+      Fl(ell(5.8, -25.6, 2, 1.2, -.5), "#F6C445"); Fl(ell(9.2, -25.6, 2, 1.2, .5), "#F6C445");
+      Ln([-1, -24, 3, -21], "#3E9B4F", 3); Fl(ell(3.2, -21, 1.5, 1.5), e.skin);
+      Fl(tri([-5, -32, -10.5, -35, -5, -28.5]), e.skin); Fl(tri([5, -32, 10.5, -35, 5, -28.5]), e.skin);
+      Fl(ell(0, -31, 5.6, 5.4), e.skin);
+      Fl(tri([-6, -33.5, 6, -33.5, 2, -46]), "#3E9B4F"); Fl(tri([1, -44, 3.2, -46.6, 9.5, -42]), "#3E9B4F");
+      Fl(ell(9.8, -41.6, 1.8, 1.8), "#fff"); Fl(ell(0, -33.4, 6.4, 1.5), "#E85D75");
+      Fl(ell(1, -31, .7, .7), "#1F2A33"); Fl(ell(3.6, -31, .7, .7), "#1F2A33"); Fl(ell(5.2, -29.6, .9, .9), "rgba(0,0,0,.12)");
+      Fl(ell(-.6, -28.8, 1, .6), "rgba(232,93,117,.4)"); Qd(1, -28.2, 2.6, -27, 4.2, -28.4, "#1F2A33", .6);
+      ctx.restore();
+    };
     const t0 = performance.now(); let last = t0;
     (function step(now) {
       if (my !== celebToken) return;
@@ -1012,6 +1103,47 @@
         ctx.strokeStyle = p.col; ctx.lineWidth = 2.5; ctx.lineCap = "round";
         ctx.beginPath(); ctx.moveTo(px - p.vx * 3, py - p.vy * 3); ctx.lineTo(p.x, p.y); ctx.stroke();
         ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, 2.3, 0, 7); ctx.fill();
+      }
+      if (pirates) {
+        alive++;
+        const wy = H - 62, prog = t / (END - 600), sx = -140 + (W + 280) * prog, sy = wy - 26 + Math.sin(t / 480) * 4;
+        ctx.globalAlpha = fade;
+        drawWaves(wy - 8, "#85C8E8", t / 30, 22);
+        drawShip(sx, sy, Math.sin(t / 650) * .05, t, pirates.skins);
+        if (t > pirates.next && t < END - 2500) {
+          pirates.next = t + 1500 + Math.random() * 500;
+          for (let k = 0; k < (reduce ? 5 : 12); k++) pirates.coins.push({ x: sx, y: sy - 70, vx: (Math.random() - .5) * 6, vy: -8 - Math.random() * 4, born: t, ph: Math.random() * 6 });
+          pirates.coins.push({ puff: true, x: sx + 92, y: sy + 4, born: t });
+        }
+        for (const c of pirates.coins) {
+          const age = t - c.born;
+          if (c.puff) { if (age < 700) { ctx.globalAlpha = fade * (1 - age / 700); Fl(ell(c.x + age / 25, c.y - age / 40, 10 + age / 40, 8 + age / 50), "#fff"); } continue; }
+          c.vy += .25 * dt; c.x += c.vx * dt; c.y += c.vy * dt;
+          if (c.y > H + 20) continue;
+          const sp = Math.abs(Math.cos(t / 120 + c.ph));
+          ctx.globalAlpha = fade; Fl(ell(c.x, c.y, 7 * sp + .6, 7), "#F6C445"); Fl(ell(c.x, c.y, 4.4 * sp + .3, 4.4), "#E0A82E");
+        }
+        ctx.globalAlpha = fade; drawWaves(wy + 10, "#3FA7D6", -t / 22, 26);
+      }
+      for (const b of ballerinas) {
+        if (t < b.delay) { alive++; continue; } alive++;
+        const tt = t - b.delay, inA = Math.min(1, tt / 500);
+        const x = W * b.fx + Math.sin(t / 1500 + b.ph) * W * .07, y = b.base - Math.abs(Math.sin(t / 420 + b.ph)) * 6;
+        let spin = Math.cos(t / 240 + b.ph); spin = (spin < 0 ? -1 : 1) * Math.max(.16, Math.abs(spin));
+        if (t > b.nextSp) { b.nextSp = t + 140; sparkles.push({ x: x + (Math.random() - .5) * 70, y: y - 40 - Math.random() * 90, born: t, r: 4 + Math.random() * 5, col: Math.random() < .5 ? "#F6C445" : "#fff" }); }
+        ctx.globalAlpha = fade * inA; drawBallerina(x, y, spin, b);
+      }
+      for (const sp of sparkles) {
+        const age = t - sp.born; if (age > 900) continue;
+        ctx.globalAlpha = fade * (1 - age / 900); drawSparkle(sp.x, sp.y - age / 40, sp.r * (1 - age / 1400), sp.col);
+      }
+      for (const e of elves) {
+        if (t < e.delay) { alive++; continue; }
+        const tt = (t - e.delay) / 1000, x = e.dir > 0 ? -50 + e.speed * tt : W + 50 - e.speed * tt;
+        if (x < -70 || x > W + 70) continue; alive++;
+        const u = ((t - e.delay) / e.hopP + e.ph) % 1, y = e.lane - e.hopH * 4 * u * (1 - u);
+        const squash = u < .08 || u > .92 ? .9 : 1;
+        ctx.globalAlpha = fade; drawElf(x, y, e.dir, e, squash);
       }
       for (const c of crabs) {
         if (t < c.delay) { alive++; continue; }
