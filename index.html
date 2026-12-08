@@ -123,7 +123,7 @@
   <div id="stage">
     <svg id="svg" viewBox="-8 -8 416 416" aria-label="Stegosaurus timer">
       <g id="sky"></g>
-      <g id="moon"><circle cx="362" cy="34" r="16" fill="#FFE9A8"/><circle cx="370" cy="28" r="14" fill="var(--bg)"/></g>
+      <g id="moon"><circle cx="34" cy="34" r="16" fill="#FFE9A8"/><circle cx="42" cy="28" r="14" fill="var(--bg)"/></g>
       <!-- planet -->
       <circle cx="200" cy="200" r="104" fill="var(--ground-edge)"/>
       <circle cx="200" cy="200" r="98" fill="var(--ground)"/>
@@ -174,7 +174,7 @@
     <div class="setting">
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
-    <div style="text-align:right; font-size:.7rem; opacity:.45; margin:-4px 0 8px">version 12</div>
+    <div style="text-align:right; font-size:.7rem; opacity:.45; margin:-4px 0 8px">version 13</div>
   </details>
 
 <canvas id="confetti" aria-hidden="true" style="position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -408,10 +408,10 @@
     }}
   };
 
-  function nightcap(parent, x, y, sc, rot) {
+  function nightcap(parent, x, y, sc, rot, fill = "var(--cap)") {
     const outer = el("g", { transform: `translate(${x} ${y}) rotate(${rot}) scale(${sc})` }, parent);
     const g = el("g", { class: "capInner" }, outer);
-    el("path", { d: "M10 0 Q9 -17 -2 -19 Q-15 -19 -22 -5 Q-12 -12 -6 -8 Q-9 -4 -10 0 Z", fill: "var(--cap)" }, g);
+    el("path", { d: "M10 0 Q9 -17 -2 -19 Q-15 -19 -22 -5 Q-12 -12 -6 -8 Q-9 -4 -10 0 Z", fill }, g);
     el("path", { d: "M-2 -19 Q-9 -18.5 -13 -14 Q-7 -15 -1 -12.5 Z", fill: "rgba(255,255,255,.35)" }, g);
     el("rect", { x: -12, y: -3.5, width: 24, height: 6, rx: 3, fill: "#fff" }, g);
     el("circle", { cx: -22, cy: -5, r: 4.5, fill: "#fff" }, g);
@@ -427,64 +427,134 @@
     const [x, y, sc, rot, inHead] = D.cap;
     nightcap(inHead ? head : d, x, y, sc, rot);
   }
-  function buildBed(kind) {
-    const g = $("bedScene"); g.innerHTML = "";
-    // dream bubble with trees
-    const dream = el("g", { class: "dream" }, g);
-    [[-34, -80, 13], [-20, -91, 16], [0, -91, 15], [15, -80, 12], [-12, -73, 15], [5, -74, 13], [-29, -72, 11]].forEach(([x, y, r]) => el("circle", { cx: x, cy: y, r, fill: "#fff" }, dream));
-    el("ellipse", { cx: -10, cy: -70, rx: 27, ry: 3.2, fill: "#CDEBC5" }, dream);
-    el("rect", { x: -29.5, y: -79, width: 3, height: 9, rx: 1, fill: "#B07A4A" }, dream);
-    el("circle", { cx: -28, cy: -84, r: 7.5, fill: "#5DBB63" }, dream);
-    el("rect", { x: -12.3, y: -76, width: 2.6, height: 6, fill: "#B07A4A" }, dream);
-    el("path", { d: "M-20 -75 L-11 -98 L-2 -75 Z", fill: "#3E9B4F" }, dream);
-    el("rect", { x: 5.5, y: -79, width: 3, height: 9, rx: 1, fill: "#B07A4A" }, dream);
-    el("circle", { cx: 7, cy: -86, r: 8.5, fill: "#4FAE57" }, dream);
-    el("circle", { cx: 4, cy: -88, r: 1.6, fill: "#E85D75" }, dream);
-    el("circle", { cx: 10, cy: -83, r: 1.6, fill: "#E85D75" }, dream);
-    el("circle", { cx: 20, cy: -74, r: 4.5, fill: "#5DBB63" }, dream);
-    el("circle", { cx: 29, cy: -58, r: 4, fill: "#fff" }, g);
-    el("circle", { cx: 36, cy: -49, r: 2.5, fill: "#fff" }, g);
-    // bed
-    const wood = "#B07A4A", wood2 = "#8A5A3B";
-    el("rect", { x: -66, y: -9, width: 5, height: 9, rx: 1.5, fill: wood2 }, g);
-    el("rect", { x: 57, y: -9, width: 5, height: 9, rx: 1.5, fill: wood2 }, g);
-    el("rect", { x: 60, y: -46, width: 10, height: 46, rx: 4, fill: wood }, g);
-    el("rect", { x: -66, y: -17, width: 128, height: 9, rx: 3, fill: "#F4F1EA" }, g);
-    el("ellipse", { cx: 48, cy: -20, rx: 15, ry: 6, fill: "#fff" }, g);
+  /* ---------- bedtime: sleeping spots ---------- */
+  const WOOD = "#B07A4A", WOOD2 = "#8A5A3B";
+  function dinoColours(hex) {
+    if (!hex) return { main: "var(--dino)", dark: "var(--dino-dark)", light: "var(--dino-light)", cap: "var(--cap)" };
+    const [h, s, l] = hexToHsl(hex);
+    return { main: hex, dark: hsl(h, s, l - 16), light: hsl(h, s - 10, l + 20), cap: hsl((h + 180) % 360, 65, 64) };
+  }
+  // a tucked-in dinosaur; local coords: mattress top at y=-17, head on the right
+  function sleeper(parent, kind, C, o = {}) {
+    const g = el("g", {}, parent);
+    if (o.pillow !== false) el("ellipse", { cx: 48, cy: -20, rx: 15, ry: 6, fill: o.pillow || "#fff" }, g);
     const body = el("g", { class: "breathe" }, g);
     if (kind === "stego") [[-42, 10], [-27, 13], [-11, 14], [5, 12], [19, 9]].forEach(([x, h]) => {
       const top = -36 - (x > -20 && x < 10 ? 5 : 0);
-      el("path", { class: "d-dark", d: `M${x - 6} ${top + 6} L${x} ${top - h} L${x + 6} ${top + 6} Z` }, body);
+      el("path", { fill: C.dark, d: `M${x - 6} ${top + 6} L${x} ${top - h} L${x + 6} ${top + 6} Z` }, body);
     });
-    el("path", { d: "M-62 -12 C-62 -32 -40 -42 -14 -42 C10 -42 30 -34 36 -16 L36 -12 Z", fill: "#7FA7E8" }, body);
-    el("path", { d: "M14 -38 C24 -34 32 -26 36 -16 L36 -12 L26 -12 C24 -22 20 -30 10 -36 Z", fill: "#fff", opacity: .55 }, body);
-    [[-44, -24], [-26, -33], [-8, -27], [-32, -17], [0, -36], [-14, -18]].forEach(([x, y]) => el("circle", { cx: x, cy: y, r: 2.2, fill: "#fff", opacity: .45 }, body));
-    el("rect", { x: -72, y: -30, width: 10, height: 30, rx: 4, fill: wood }, g);
-    el("path", { class: "d-main", d: "M-60 -24 C-72 -24 -82 -20 -92 -10 C-80 -14 -70 -16 -60 -17 Z" }, g);
-    if (kind === "stego") { el("path", { class: "d-dark", d: "M-84 -15 L-90 -24 L-80 -17 Z" }, g); el("path", { class: "d-dark", d: "M-76 -18 L-79 -28 L-72 -20 Z" }, g); }
-    // sleeping head on the pillow
+    el("path", { d: "M-62 -12 C-62 -32 -40 -42 -14 -42 C10 -42 30 -34 36 -16 L36 -12 Z", fill: o.blanket || "#7FA7E8" }, body);
+    if (o.fold !== false) el("path", { d: "M14 -38 C24 -34 32 -26 36 -16 L36 -12 L26 -12 C24 -22 20 -30 10 -36 Z", fill: "#fff", opacity: .5 }, body);
+    if (o.dots !== false) [[-44, -24], [-26, -33], [-8, -27], [-32, -17], [0, -36], [-14, -18]].forEach(([x, y]) => el("circle", { cx: x, cy: y, r: 2.2, fill: "#fff", opacity: .45 }, body));
+    if (o.leaf) {
+      el("path", { d: "M-58 -14 Q-14 -34 34 -15", stroke: "#3E9B4F", "stroke-width": 1.8, fill: "none", "stroke-linecap": "round" }, body);
+      [[-40, -20, -46, -32], [-22, -25, -28, -38], [-4, -27, -6, -40], [14, -25, 18, -37], [-30, -22, -26, -14], [-8, -26, -4, -16], [12, -24, 18, -15]].forEach(([x1, y1, x2, y2]) =>
+        el("path", { d: `M${x1} ${y1} L${x2} ${y2}`, stroke: "#3E9B4F", "stroke-width": 1.2, "stroke-linecap": "round" }, body));
+    }
+    el("path", { fill: C.main, d: "M-60 -24 C-72 -24 -82 -20 -92 -10 C-80 -14 -70 -16 -60 -17 Z" }, g);
+    if (kind === "stego") { el("path", { fill: C.dark, d: "M-84 -15 L-90 -24 L-80 -17 Z" }, g); el("path", { fill: C.dark, d: "M-76 -18 L-79 -28 L-72 -20 Z" }, g); }
+    if (o.between) o.between(g);
     const head = el("g", {}, g);
     if (kind === "trike") {
-      el("circle", { class: "d-dark", cx: 35, cy: -34, r: 13 }, head);
-      [[-2.4], [-1.8], [-1.2]].forEach(([a]) => el("circle", { class: "d-light", cx: 35 + Math.cos(a) * 9, cy: -34 + Math.sin(a) * 9, r: 1.8 }, head));
+      el("circle", { fill: C.dark, cx: 35, cy: -34, r: 13 }, head);
+      [[-2.4], [-1.8], [-1.2]].forEach(([a]) => el("circle", { fill: C.light, cx: 35 + Math.cos(a) * 9, cy: -34 + Math.sin(a) * 9, r: 1.8 }, head));
     }
-    el("ellipse", { class: "d-main", cx: 44, cy: -29, rx: 13, ry: 10.5 }, head);
-    el("ellipse", { class: "d-main", cx: 57, cy: -25, rx: kind === "bronto" ? 9 : 11, ry: kind === "trex" ? 8 : 6.5 }, head);
+    el("ellipse", { fill: C.main, cx: 44, cy: -29, rx: 13, ry: 10.5 }, head);
+    el("ellipse", { fill: C.main, cx: 57, cy: -25, rx: kind === "bronto" ? 9 : 11, ry: kind === "trex" ? 8 : 6.5 }, head);
     if (kind === "trike") {
       el("path", { fill: "#FFF3D6", d: "M47 -37 L60 -50 L52 -35 Z" }, head);
       el("path", { fill: "#FFF3D6", d: "M62 -29 L66 -36 L67 -28 Z" }, head);
     }
-    if (kind === "trex") el("rect", { class: "d-dark", x: 39, y: -39, width: 12, height: 3, rx: 1.5 }, head);
-    if (kind === "bronto") [[39, -33, 1.8], [44, -37, 1.4], [37, -26, 1.3]].forEach(([x, y, r]) => el("circle", { class: "d-dark", cx: x, cy: y, r }, head));
+    if (kind === "trex") el("rect", { fill: C.dark, x: 39, y: -39, width: 12, height: 3, rx: 1.5 }, head);
+    if (kind === "bronto") [[39, -33, 1.8], [44, -37, 1.4], [37, -26, 1.3]].forEach(([x, y, r]) => el("circle", { fill: C.dark, cx: x, cy: y, r }, head));
     el("path", { d: "M44 -31 Q47.5 -27.5 51 -31", stroke: INK, "stroke-width": 1.6, fill: "none", "stroke-linecap": "round" }, head);
     el("ellipse", { cx: 49, cy: -24, rx: 3, ry: 2, fill: "#E85D75", opacity: .4 }, head);
     if (kind === "trex") ["M57 -21.5 L59 -18 L61 -21.8 Z", "M62 -22.4 L63.8 -19.2 L65.5 -23 Z"].forEach(t => el("path", { fill: "#fff", d: t }, head));
     el("path", { d: "M56 -21.5 Q60.5 -19.5 66 -23", stroke: INK, "stroke-width": 1.4, fill: "none", "stroke-linecap": "round" }, head);
-    nightcap(head, 40, -38, .85, -18);
-    // Zzz
-    [[66, -46, 9], [73, -58, 12], [82, -72, 15]].forEach(([x, y, f]) => {
+    nightcap(head, 40, -38, .85, -18, C.cap);
+    if (o.zzz !== false) [[66, -46, 9], [73, -58, 12], [82, -72, 15]].forEach(([x, y, f]) => {
       const t = el("text", { class: "zz", x, y, "font-size": f, "font-weight": 800, fill: "#fff" }, g); t.textContent = "z";
     });
+    return g;
+  }
+  // put a sleeper so its mattress line sits at y=mt, scaled by s
+  const place = (parent, tx, mt, s) => el("g", { transform: `translate(${tx} ${mt}) scale(${s}) translate(0 17)` }, parent);
+  function dreamBubble(parent, tx, ty, trail) {
+    const outer = el("g", { transform: `translate(${tx} ${ty})` }, parent);
+    const dream = el("g", { class: "dream" }, outer);
+    [[-34, -80, 13], [-20, -91, 16], [0, -91, 15], [15, -80, 12], [-12, -73, 15], [5, -74, 13], [-29, -72, 11]].forEach(([x, y, r]) => el("circle", { cx: x, cy: y, r, fill: "#fff" }, dream));
+    el("ellipse", { cx: -10, cy: -70, rx: 27, ry: 3.2, fill: "#CDEBC5" }, dream);
+    el("rect", { x: -29.5, y: -79, width: 3, height: 9, rx: 1, fill: WOOD }, dream);
+    el("circle", { cx: -28, cy: -84, r: 7.5, fill: "#5DBB63" }, dream);
+    el("rect", { x: -12.3, y: -76, width: 2.6, height: 6, fill: WOOD }, dream);
+    el("path", { d: "M-20 -75 L-11 -98 L-2 -75 Z", fill: "#3E9B4F" }, dream);
+    el("rect", { x: 5.5, y: -79, width: 3, height: 9, rx: 1, fill: WOOD }, dream);
+    el("circle", { cx: 7, cy: -86, r: 8.5, fill: "#4FAE57" }, dream);
+    el("circle", { cx: 4, cy: -88, r: 1.6, fill: "#E85D75" }, dream);
+    el("circle", { cx: 10, cy: -83, r: 1.6, fill: "#E85D75" }, dream);
+    el("circle", { cx: 20, cy: -74, r: 4.5, fill: "#5DBB63" }, dream);
+    trail.forEach(([x, y, r]) => el("circle", { cx: x, cy: y, r, fill: "#fff" }, parent));
+  }
+  const SPOTS = {
+    bed(g, kind, C) {
+      el("rect", { x: -66, y: -9, width: 5, height: 9, rx: 1.5, fill: WOOD2 }, g);
+      el("rect", { x: 57, y: -9, width: 5, height: 9, rx: 1.5, fill: WOOD2 }, g);
+      el("rect", { x: 60, y: -46, width: 10, height: 46, rx: 4, fill: WOOD }, g);
+      el("rect", { x: -66, y: -17, width: 128, height: 9, rx: 3, fill: "#F4F1EA" }, g);
+      el("rect", { x: -72, y: -30, width: 10, height: 30, rx: 4, fill: WOOD }, g);
+      sleeper(place(g, 0, -17, 1), kind, C, {});
+      dreamBubble(g, 0, 0, [[29, -58, 4], [36, -49, 2.5]]);
+    },
+    bunk(g, kind, C) {
+      const kinds = Object.keys(DINOS), kind2 = kinds[Math.floor(Math.random() * kinds.length)];
+      const others = DINO_SWATCHES.filter(c => c.toLowerCase() !== settings.dino.toLowerCase());
+      const C2 = dinoColours(others[Math.floor(Math.random() * others.length)]);
+      el("rect", { x: -71, y: -98, width: 7, height: 98, rx: 3, fill: WOOD }, g);
+      el("rect", { x: 63, y: -98, width: 7, height: 98, rx: 3, fill: WOOD }, g);
+      el("rect", { x: -66, y: -19, width: 130, height: 8, rx: 3, fill: "#F4F1EA" }, g);
+      el("rect", { x: -66, y: -11, width: 130, height: 6, rx: 2, fill: WOOD2 }, g);
+      sleeper(place(g, 0, -19, .72), kind2, C2, { blanket: "#F29BB0", zzz: false });
+      el("rect", { x: -66, y: -64, width: 130, height: 8, rx: 3, fill: "#F4F1EA" }, g);
+      el("rect", { x: -66, y: -56, width: 130, height: 6, rx: 2, fill: WOOD2 }, g);
+      [-42, -32, -22].forEach(y => el("rect", { x: 70, y, width: 9, height: 2.5, rx: 1, fill: WOOD }, g));
+      el("rect", { x: 78, y: -50, width: 3, height: 50, rx: 1.5, fill: WOOD }, g);
+      sleeper(place(g, 0, -64, .72), kind, C, {});
+      dreamBubble(g, 118, 22, [[86, -84, 2.5], [92, -77, 3.5]]);
+    },
+    hammock(g, kind, C) {
+      [[-90, 1], [90, -1]].forEach(([x]) => {
+        el("rect", { x: x - 4, y: -80, width: 8, height: 80, rx: 3, fill: WOOD2 }, g);
+        el("circle", { cx: x - 9, cy: -80, r: 10, fill: "#3E9B4F" }, g);
+        el("circle", { cx: x + 9, cy: -80, r: 10, fill: "#3E9B4F" }, g);
+        el("circle", { cx: x, cy: -90, r: 13, fill: "#4FAE57" }, g);
+      });
+      el("path", { d: "M-86 -70 L-62 -36 M86 -70 L58 -36", stroke: "#E8D7B0", "stroke-width": 2, "stroke-linecap": "round" }, g);
+      sleeper(place(g, 0, -24, .8), kind, C, { blanket: C.main, dots: false, fold: false, pillow: false,
+        between: sg => {
+          el("path", { d: "M-78 -32 Q-4 30 72 -32 Q-4 -6 -78 -32 Z", fill: "#F2A541" }, sg);
+          el("path", { d: "M-70 -26 Q-4 20 64 -26", stroke: "#fff", "stroke-width": 3, opacity: .5, fill: "none" }, sg);
+          el("path", { d: "M-60 -20 Q-4 12 54 -20", stroke: "#E85D75", "stroke-width": 2.5, opacity: .55, fill: "none" }, sg);
+        } });
+      dreamBubble(g, 0, 0, [[24, -56, 3], [30, -48, 2]]);
+    },
+    rock(g, kind, C) {
+      el("path", { d: "M-74 0 C-78 -22 -62 -40 -34 -44 C-8 -48 28 -48 46 -40 C64 -32 70 -14 66 0 Z", fill: "#9AA3AD" }, g);
+      el("path", { d: "M20 -46 C40 -44 58 -34 64 -20 C68 -10 66 -4 66 0 L30 0 C40 -14 38 -32 20 -46 Z", fill: "#87909B" }, g);
+      el("ellipse", { cx: -44, cy: -28, rx: 10, ry: 4.5, fill: "#B3BBC4", transform: "rotate(-25 -44 -28)" }, g);
+      el("ellipse", { cx: -56, cy: -14, rx: 5, ry: 3, fill: "#B3BBC4" }, g);
+      el("path", { d: "M-70 0 L-66 -7 L-63 0 M58 0 L61 -8 L64 0 M-30 0 L-28 -5 L-25 0", stroke: "#5DBB63", "stroke-width": 2, fill: "none", "stroke-linecap": "round" }, g);
+      sleeper(place(g, -4, -45, .72), kind, C, { blanket: "#5DBB63", leaf: true, dots: false, fold: false, pillow: "#A8D59A" });
+      dreamBubble(g, 118, 20, [[60, -66, 2.5], [67, -73, 3.5]]);
+    }
+  };
+  let lastSpot = "";
+  function buildBed(kind) {
+    const g = $("bedScene"); g.innerHTML = "";
+    const choices = Object.keys(SPOTS).filter(k => k !== lastSpot);
+    const spot = choices[Math.floor(Math.random() * choices.length)];
+    lastSpot = spot;
+    SPOTS[spot](g, kind, dinoColours());
+    return spot;
   }
 
   function setDino(kind) {
