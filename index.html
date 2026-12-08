@@ -210,7 +210,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 23</div>
+    <div id="ver">version 24</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -973,7 +973,14 @@
     const c = $("corner"), sheet = $("sheet"), back = $("sheetBack");
     let holdT = 0;
     const open = () => { sheet.classList.add("open"); back.classList.add("open"); sheet.setAttribute("aria-hidden", "false"); };
-    const close = () => { sheet.classList.remove("open"); back.classList.remove("open"); sheet.setAttribute("aria-hidden", "true"); };
+    const close = () => {
+      sheet.classList.remove("open"); back.classList.remove("open"); sheet.setAttribute("aria-hidden", "true");
+      // once the backdrop has gone, nudge iOS to re-colour the status bar to the background
+      setTimeout(() => {
+        const m = document.querySelector('meta[name="theme-color"]'), bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+        m.setAttribute("content", "#000000"); requestAnimationFrame(() => m.setAttribute("content", bg));
+      }, 320);
+    };
     const endHold = () => { clearTimeout(holdT); c.classList.remove("holding"); };
     c.addEventListener("pointerdown", e => {
       e.preventDefault(); endHold();
