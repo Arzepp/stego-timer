@@ -21,7 +21,7 @@
     background:var(--bg); color:var(--ink);
     font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
     display:flex; flex-direction:column; align-items:center;
-    padding: max(12px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+    padding: max(26px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
     transition: background .3s;
     -webkit-tap-highlight-color: transparent;
   }
@@ -112,7 +112,10 @@
   .breathe{transform-box:fill-box; transform-origin:50% 100%; animation:breathe 3.2s ease-in-out infinite}
   @keyframes breathe{0%,100%{transform:scaleY(1)} 50%{transform:scaleY(1.06)}}
   .mode .chip{padding:9px 16px}
+  .partyHat{transform-box:fill-box; transform-origin:50% 100%; animation:hatPop .5s cubic-bezier(.3,1.7,.5,1) both}
+  @keyframes hatPop{from{transform:scale(0) rotate(-30deg)} to{transform:scale(1) rotate(0)}}
   @media (prefers-reduced-motion: reduce){
+    .partyHat{animation:none}
     .bedtime #sky circle,.walking .capInner,.zz,.dream,.breathe{animation:none} .zz{opacity:.8}
     .walking .legA,.walking .legB,.walking #dinoBob,.walking .head,.walking .tail,.done #dinoBob,.done .tail{animation:none}
   }
@@ -174,7 +177,7 @@
     <div class="setting">
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
-    <div style="text-align:right; font-size:.7rem; opacity:.45; margin:-4px 0 8px">version 13</div>
+    <div style="text-align:right; font-size:.7rem; opacity:.45; margin:-4px 0 8px">version 14</div>
   </details>
 
 <canvas id="confetti" aria-hidden="true" style="position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -417,6 +420,18 @@
     el("circle", { cx: -22, cy: -5, r: 4.5, fill: "#fff" }, g);
     return outer;
   }
+  function partyHat(kind) {
+    const d = $("dino"), D = DINOS[kind], head = d.querySelector(".head") || d;
+    const [x, y, sc, rot, inHead] = D.cap;
+    const outer = el("g", { class: "partyHatOuter", transform: `translate(${x} ${y + 2}) rotate(${rot * .6 + 14}) scale(${sc * .9})` }, inHead ? head : d);
+    const g = el("g", { class: "partyHat" }, outer);
+    el("path", { d: "M-10 0 L0 -28 L10 0 Z", fill: "var(--cap)" }, g);
+    el("path", { d: "M-6.4 -10 L-3.6 -18 L3.6 -18 L6.4 -10 Z", fill: "#fff", opacity: .55 }, g);
+    [[-4, -4, "#F6C445"], [4, -5, "#E85D75"], [0, -23, "#3FA7D6"]].forEach(([cx, cy, f]) => el("circle", { cx, cy, r: 1.8, fill: f }, g));
+    el("ellipse", { cx: 0, cy: 0, rx: 11, ry: 2.8, fill: "#F6C445" }, g);
+    [[-3, -31], [3, -31], [0, -33]].forEach(([cx, cy]) => el("circle", { cx, cy, r: 2.6, fill: "#F6C445" }, g));
+  }
+  const removePartyHat = () => document.querySelectorAll(".partyHatOuter").forEach(n => n.remove());
   function sleepyLid(parent, x, y) {
     el("path", { class: "d-main", d: `M${x - 3.2} ${y + .4} A3.2 3.2 0 0 1 ${x + 3.2} ${y + .4} Z` }, parent);
     el("path", { d: `M${x - 3} ${y + .4} L${x + 3} ${y + .4}`, stroke: INK, "stroke-width": 1.2, "stroke-linecap": "round" }, parent);
@@ -630,7 +645,7 @@
   }
   function reset() {
     running = false; done = false; elapsedBefore = 0; clearTimeout(endTimer); cancelAnimationFrame(rafId);
-    svg.classList.remove("walking", "done", "asleep"); lockScreen(false); updateButtons(); draw();
+    svg.classList.remove("walking", "done", "asleep"); removePartyHat(); lockScreen(false); updateButtons(); draw();
   }
   function finish() {
     running = false; done = true; elapsedBefore = settings.durMs; clearTimeout(endTimer); cancelAnimationFrame(rafId);
@@ -640,7 +655,7 @@
       lockScreen(false); updateButtons(); draw(); lullaby();
       return;
     }
-    svg.classList.add("done");
+    svg.classList.add("done"); partyHat(settings.kind);
     lockScreen(false); updateButtons(); draw(); chime(); confetti();
     try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {}
   }
