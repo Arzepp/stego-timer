@@ -73,19 +73,19 @@
   #reset{width:100%; padding:13px; background:rgba(31,42,51,.08)}
   .row.left{justify-content:flex-start}
   /* corner hold button: gear when idle, pause while running */
-  #corner{position:absolute; top:max(10px, env(safe-area-inset-top)); right:8px; width:64px; height:64px; padding:0; border-radius:50%;
+  /* hold buttons: gear top-right (always), pause top-left (only while running) */
+  .holdBtn{position:absolute; top:max(10px, env(safe-area-inset-top)); width:64px; height:64px; padding:0; border-radius:50%;
     background:transparent; color:var(--ink); opacity:.5; z-index:20; touch-action:none; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none}
-  #corner:active{transform:none}
-  #corner svg{position:absolute; inset:0; width:100%; height:100%; transform:rotate(-90deg)}
-  #corner .ringBg{fill:none}
-  #corner .ring{fill:none; stroke:var(--ink); stroke-width:3; stroke-linecap:round; stroke-dasharray:100 100; stroke-dashoffset:100; opacity:0}
-  #corner.holding{opacity:.9}
-  #corner.holding .ring{transition:stroke-dashoffset var(--hold, 2s) linear; stroke-dashoffset:0; opacity:1}
-  #corner svg.gear{transform:none; inset:3px; width:58px; height:58px}
-  #corner .ico{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:36px; line-height:1}
-  #corner .pauseIco{font-size:20px; letter-spacing:-1px; display:none}
-  .isRunning #corner .pauseIco{display:flex}
-  .isRunning #corner .gear{display:none}
+  #corner{right:8px}
+  #pauseBtn{left:8px; display:none}
+  .isRunning #pauseBtn{display:block}
+  .holdBtn:active{transform:none}
+  .holdBtn svg{position:absolute; inset:0; width:100%; height:100%; transform:rotate(-90deg)}
+  .holdBtn .ringBg{fill:none}
+  .holdBtn .ring{fill:none; stroke:var(--ink); stroke-width:3; stroke-linecap:round; stroke-dasharray:100 100; stroke-dashoffset:100; opacity:0}
+  .holdBtn.holding{opacity:.9}
+  .holdBtn.holding .ring{transition:stroke-dashoffset 1s linear; stroke-dashoffset:0; opacity:1}
+  .holdBtn svg.ico{transform:none; inset:3px; width:58px; height:58px}
   /* grown-ups panel */
   /* no colour and hidden while closed, so iOS never tints the status bar from it */
   #sheetBack{position:absolute; inset:0; background:transparent; visibility:hidden; pointer-events:none; transition:background .25s, visibility 0s .25s; z-index:30}
@@ -161,7 +161,7 @@
   <div id="stage">
     <svg id="svg" viewBox="-8 -8 416 416" aria-label="Stegosaurus timer">
       <g id="sky"></g>
-      <g id="moon"><circle cx="34" cy="34" r="16" fill="#FFE9A8"/><circle cx="42" cy="28" r="14" fill="var(--bg)"/></g>
+      <g id="moon"><circle cx="30" cy="150" r="16" fill="#FFE9A8"/><circle cx="38" cy="144" r="14" fill="var(--bg)"/></g>
       <!-- planet -->
       <circle cx="200" cy="200" r="104" fill="var(--ground-edge)"/>
       <circle cx="200" cy="200" r="98" fill="var(--ground)"/>
@@ -179,9 +179,13 @@
 
   <div class="row main"><button id="go">Start</button></div>
 
-  <button id="corner" aria-label="Hold to open settings or pause">
+  <button id="pauseBtn" class="holdBtn" aria-label="Hold for 1 second to pause">
     <svg viewBox="0 0 48 48" aria-hidden="true"><circle class="ringBg" cx="24" cy="24" r="20"/><circle class="ring" cx="24" cy="24" r="20" pathLength="100"/></svg>
-    <svg class="ico gear" viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M24.0,12.5 L26.9,9.3 L29.7,10.1 L30.4,14.4 L32.1,15.9 L36.5,15.7 L37.9,18.3 L35.3,21.8 L35.5,24.0 L38.7,26.9 L37.9,29.7 L33.6,30.4 L32.1,32.1 L32.3,36.5 L29.7,37.9 L26.2,35.3 L24.0,35.5 L21.1,38.7 L18.3,37.9 L17.6,33.6 L15.9,32.1 L11.5,32.3 L10.1,29.7 L12.7,26.2 L12.5,24.0 L9.3,21.1 L10.1,18.3 L14.4,17.6 L15.9,15.9 L15.7,11.5 L18.3,10.1 L21.8,12.7 Z M24 18.5 A5.5 5.5 0 1 0 24 29.5 A5.5 5.5 0 1 0 24 18.5 Z"/></svg><span class="ico pauseIco">❚❚</span>
+    <svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><rect x="15" y="13" width="6.5" height="22" rx="2.5" fill="currentColor"/><rect x="26.5" y="13" width="6.5" height="22" rx="2.5" fill="currentColor"/></svg>
+  </button>
+  <button id="corner" class="holdBtn" aria-label="Hold for 1 second for settings">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><circle class="ringBg" cx="24" cy="24" r="20"/><circle class="ring" cx="24" cy="24" r="20" pathLength="100"/></svg>
+    <svg class="ico gear" viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M24.0,12.5 L26.9,9.3 L29.7,10.1 L30.4,14.4 L32.1,15.9 L36.5,15.7 L37.9,18.3 L35.3,21.8 L35.5,24.0 L38.7,26.9 L37.9,29.7 L33.6,30.4 L32.1,32.1 L32.3,36.5 L29.7,37.9 L26.2,35.3 L24.0,35.5 L21.1,38.7 L18.3,37.9 L17.6,33.6 L15.9,32.1 L11.5,32.3 L10.1,29.7 L12.7,26.2 L12.5,24.0 L9.3,21.1 L10.1,18.3 L14.4,17.6 L15.9,15.9 L15.7,11.5 L18.3,10.1 L21.8,12.7 Z M24 18.5 A5.5 5.5 0 1 0 24 29.5 A5.5 5.5 0 1 0 24 18.5 Z"/></svg>
   </button>
 
   <div id="sheetBack"></div>
@@ -217,7 +221,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 27</div>
+    <div id="ver">version 28</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -1057,33 +1061,24 @@
   }
 
   $("go").onclick = () => { if (!running) start(); };
-  // corner: hold 2 s -> open grown-ups panel, or pause while running
-  (() => {
-    const c = $("corner"), sheet = $("sheet"), back = $("sheetBack");
-    let holdT = 0;
-    const open = () => { sheet.classList.add("open"); back.classList.add("open"); sheet.setAttribute("aria-hidden", "false"); };
-    const close = () => {
-      sheet.classList.remove("open"); back.classList.remove("open"); sheet.setAttribute("aria-hidden", "true");
-      // once the backdrop has gone, nudge iOS to re-colour the status bar to the background
-      setTimeout(() => {
-        const m = document.querySelector('meta[name="theme-color"]'), bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
-        m.setAttribute("content", "#000000"); requestAnimationFrame(() => m.setAttribute("content", bg));
-      }, 320);
-    };
-    const endHold = () => { clearTimeout(holdT); c.classList.remove("holding"); };
-    c.addEventListener("pointerdown", e => {
-      e.preventDefault(); endHold();
-      const ms = running ? 2000 : 1000;   // gear: 1 s, pause: 2 s
-      c.style.setProperty("--hold", ms + "ms");
-      void c.offsetWidth; c.classList.add("holding");
-      holdT = setTimeout(() => {
-        endHold();
-        try { navigator.vibrate && navigator.vibrate(30); } catch (err) {}
-        if (running) pause(); else open();
-      }, ms);
+  // hold buttons: 1 s on the gear opens the grown-ups panel, 1 s on pause pauses
+  function holdButton(btn, ms, action) {
+    let t = 0;
+    const end = () => { clearTimeout(t); btn.classList.remove("holding"); };
+    btn.addEventListener("pointerdown", e => {
+      e.preventDefault(); end();
+      void btn.offsetWidth; btn.classList.add("holding");
+      t = setTimeout(() => { end(); try { navigator.vibrate && navigator.vibrate(30); } catch (err) {} action(); }, ms);
     });
-    ["pointerup", "pointerleave", "pointercancel"].forEach(ev => c.addEventListener(ev, endHold));
-    c.addEventListener("contextmenu", e => e.preventDefault());
+    ["pointerup", "pointerleave", "pointercancel"].forEach(ev => btn.addEventListener(ev, end));
+    btn.addEventListener("contextmenu", e => e.preventDefault());
+  }
+  (() => {
+    const sheet = $("sheet"), back = $("sheetBack");
+    const open = () => { sheet.classList.add("open"); back.classList.add("open"); sheet.setAttribute("aria-hidden", "false"); };
+    const close = () => { sheet.classList.remove("open"); back.classList.remove("open"); sheet.setAttribute("aria-hidden", "true"); };
+    holdButton($("corner"), 1000, open);
+    holdButton($("pauseBtn"), 1000, () => { if (running) pause(); });
     back.onclick = close; $("closeSheet").onclick = close;
   })();
   $("reset").onclick = reset;
