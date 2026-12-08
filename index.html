@@ -91,7 +91,29 @@
   .dbtn.on{box-shadow:0 0 0 3px #1F2A33}
   .toggle{display:flex; align-items:center; gap:10px; font-weight:800}
   .toggle input{width:22px; height:22px; accent-color:var(--dino-dark)}
+  /* bedtime */
+  #moon, #bedScene{display:none}
+  .bedtime #moon{display:inline}
+  .asleep #dinoPos{display:none}
+  .asleep #bedScene{display:inline}
+  .bedtime #sky circle{fill:#FFF3D6; animation:twinkle 2.6s ease-in-out infinite alternate}
+  @keyframes twinkle{from{opacity:.2} to{opacity:.9}}
+  .bedtime .walking .legA, .bedtime .walking .legB, .bedtime .walking .head{animation-duration:.9s}
+  .bedtime .walking #dinoBob{animation-duration:.45s}
+  .capInner{transform-box:fill-box; transform-origin:70% 100%}
+  .walking .capInner{animation:capSwing 1.1s ease-in-out infinite alternate}
+  @keyframes capSwing{from{transform:rotate(-7deg)} to{transform:rotate(7deg)}}
+  .zz{transform-box:fill-box; animation:zz 3s ease-in-out infinite; opacity:0}
+  .zz:nth-of-type(2){animation-delay:1s} .zz:nth-of-type(3){animation-delay:2s}
+  @keyframes zz{0%{opacity:0; transform:translate(0,4px)} 25%{opacity:1} 100%{opacity:0; transform:translate(8px,-12px)}}
+  .dream{transform-box:fill-box; transform-origin:50% 100%; animation:dreamIn .9s cubic-bezier(.3,1.5,.5,1) both, bobble 3s 1s ease-in-out infinite alternate}
+  @keyframes dreamIn{from{transform:scale(0)} to{transform:scale(1)}}
+  @keyframes bobble{from{transform:translateY(0)} to{transform:translateY(-3px)}}
+  .breathe{transform-box:fill-box; transform-origin:50% 100%; animation:breathe 3.2s ease-in-out infinite}
+  @keyframes breathe{0%,100%{transform:scaleY(1)} 50%{transform:scaleY(1.06)}}
+  .mode .chip{padding:9px 16px}
   @media (prefers-reduced-motion: reduce){
+    .bedtime #sky circle,.walking .capInner,.zz,.dream,.breathe{animation:none} .zz{opacity:.8}
     .walking .legA,.walking .legB,.walking #dinoBob,.walking .head,.walking .tail,.done #dinoBob,.done .tail{animation:none}
   }
 </style>
@@ -101,6 +123,7 @@
   <div id="stage">
     <svg id="svg" viewBox="-8 -8 416 416" aria-label="Stegosaurus timer">
       <g id="sky"></g>
+      <g id="moon"><circle cx="362" cy="34" r="16" fill="#FFE9A8"/><circle cx="370" cy="28" r="14" fill="var(--bg)"/></g>
       <!-- planet -->
       <circle cx="200" cy="200" r="104" fill="var(--ground-edge)"/>
       <circle cx="200" cy="200" r="98" fill="var(--ground)"/>
@@ -111,6 +134,7 @@
       <text id="time" class="time" x="200" y="212" font-size="50" text-anchor="middle">5:00</text>
       <text id="sub" class="sub" x="200" y="242" font-size="15" text-anchor="middle">READY</text>
       <g id="plants"></g>
+      <g id="bedScene" transform="translate(200 96)"></g>
       <g id="dinoPos"><g id="dinoBob"><g id="dino"></g></g></g>
     </svg>
   </div>
@@ -120,6 +144,10 @@
     <button id="reset">Reset</button>
   </div>
 
+  <div class="row mode">
+    <button id="dayBtn" class="chip">☀️ Daytime</button>
+    <button id="bedBtn" class="chip">🌙 Bedtime</button>
+  </div>
   <div class="row" id="presets"></div>
   <div class="row">
     <label class="custom">Custom
@@ -146,7 +174,7 @@
     <div class="setting">
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
-    <div style="text-align:right; font-size:.7rem; opacity:.45; margin:-4px 0 8px">version 11</div>
+    <div style="text-align:right; font-size:.7rem; opacity:.45; margin:-4px 0 8px">version 12</div>
   </details>
 
 <canvas id="confetti" aria-hidden="true" style="position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -157,6 +185,7 @@
   const N = 12;                                // plants per lap
   const PRESETS = [1, 2, 5, 10, 15, 30];
   const BG_SWATCHES = ["#BFE3F2", "#FCE7B2", "#F9C9D4", "#D9CCF5", "#CDEBC5", "#2B3A55"];
+  const NIGHT_SWATCHES = ["#1E2A4A", "#2B2350", "#14303A", "#3A2E4F", "#0F1A2E", "#41355E"];
   const DINO_SWATCHES = ["#6BBF59", "#F28C38", "#8E6CE0", "#3FA7D6", "#E85D75", "#F2C230"];
 
   const $ = id => document.getElementById(id);
@@ -168,7 +197,7 @@
   };
 
   /* ---------- settings ---------- */
-  let settings = { bg: BG_SWATCHES[0], dino: DINO_SWATCHES[0], durMs: 5 * 60000, sound: true, kind: "stego" };
+  let settings = { bg: BG_SWATCHES[0], dino: DINO_SWATCHES[0], durMs: 5 * 60000, sound: true, kind: "stego", bedtime: false, bgNight: "#1E2A4A" };
   try { Object.assign(settings, JSON.parse(localStorage.getItem("stegoTimer") || "{}")); } catch (e) {}
   const save = () => { try { localStorage.setItem("stegoTimer", JSON.stringify(settings)); } catch (e) {} };
 
@@ -193,10 +222,15 @@
     root.setProperty("--dino", settings.dino);
     root.setProperty("--dino-dark", hsl(h, s, l - 16));
     root.setProperty("--dino-light", hsl(h, s - 10, l + 20));
-    root.setProperty("--bg", settings.bg);
-    const dark = luminance(settings.bg) < .25;
+    const bg = settings.bedtime ? settings.bgNight : settings.bg;
+    root.setProperty("--bg", bg);
+    root.setProperty("--cap", hsl((h + 180) % 360, 65, 64));
+    root.setProperty("--ground", settings.bedtime ? "#EFE3C4" : "#FFF3D6");
+    root.setProperty("--ground-edge", settings.bedtime ? "#C9AE72" : "#E8C98A");
+    root.setProperty("--track", settings.bedtime ? "#DECB9C" : "#F2DDB0");
+    const dark = luminance(bg) < .25;
     root.setProperty("--ink", dark ? "#F4F1EA" : "#1F2A33");
-    document.querySelector('meta[name="theme-color"]').setAttribute("content", settings.bg);
+    document.querySelector('meta[name="theme-color"]').setAttribute("content", bg);
     // text inside the planet is always on the cream ground
     $("time").style.fill = "#1F2A33"; $("sub").style.fill = "#1F2A33";
     renderSwatches();
@@ -207,7 +241,7 @@
     let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
     for (let i = 0; i < 18; i++) {
       const a = rnd() * Math.PI * 2, d = 150 + rnd() * 45;
-      el("circle", { cx: CX + Math.cos(a) * d, cy: CY + Math.sin(a) * d, r: 1.5 + rnd() * 3, fill: "#fff", opacity: .45 }, $("sky"));
+      el("circle", { cx: CX + Math.cos(a) * d, cy: CY + Math.sin(a) * d, r: 1.5 + rnd() * 3, fill: "#fff", opacity: .45, style: `animation-delay:${(rnd() * 2.6).toFixed(2)}s` }, $("sky"));
     }
   })();
 
@@ -245,6 +279,29 @@
       el("circle", { cx: 0, cy: -22, r: 2.6, fill: "#F28C38" }, g);
     }
   ];
+  const starPath = (cx, cy, ro, ri) => {
+    let d = "";
+    for (let k = 0; k < 10; k++) {
+      const r = k % 2 ? ri : ro, a = -Math.PI / 2 + k * Math.PI / 5;
+      d += (k ? "L" : "M") + (cx + Math.cos(a) * r).toFixed(1) + " " + (cy + Math.sin(a) * r).toFixed(1) + " ";
+    }
+    return d + "Z";
+  };
+  const starShapes = [
+    g => { // star
+      el("path", { d: starPath(0, -13, 9, 4), fill: "#F6C445" }, g);
+    },
+    g => { // little moon
+      el("path", { d: "M2 -20 A8 8 0 1 0 6 -5 A6.5 6.5 0 1 1 2 -20 Z", fill: "#FFE9A8" }, g);
+    },
+    g => { // sparkle
+      el("path", { d: "M0 -23 Q1.2 -13.2 8 -12 Q1.2 -10.8 0 -1 Q-1.2 -10.8 -8 -12 Q-1.2 -13.2 0 -23 Z", fill: "#FFF3D6" }, g);
+    },
+    g => { // twin stars
+      el("path", { d: starPath(-3, -10, 6.5, 2.8), fill: "#F6C445" }, g);
+      el("path", { d: starPath(5, -20, 4.5, 2), fill: "#FFE9A8" }, g);
+    }
+  ];
   let plants = [];
   function buildPlants(headX) {
     const headDeg = headX / R * 180 / Math.PI;
@@ -253,7 +310,8 @@
       const deg = headDeg + 360 * i / N;   // plant 0 sits at the mouth and is the first bite
       const pos = el("g", { transform: `rotate(${deg} ${CX} ${CY}) translate(${CX} ${CY - R})` }, $("plants"));
       const g = el("g", { class: "plant" }, pos);
-      plantShapes[i % plantShapes.length](g);
+      const shapes = settings.bedtime ? starShapes : plantShapes;
+      shapes[i % shapes.length](g);
       plants.push({ deg: deg - headDeg, g });    // dino angle at which it gets eaten
     }
   }
@@ -264,7 +322,7 @@
   const smile = (g, x, y) => el("path", { d: `M${x} ${y} Q${x + 3} ${y + 1} ${x + 6} ${y - 1}`, stroke: INK, "stroke-width": 1.4, fill: "none", "stroke-linecap": "round" }, g);
 
   const DINOS = {
-    stego: { name: "Stegosaurus", title: "Stego Timer", headX: 58, draw(d) {
+    stego: { name: "Stegosaurus", title: "Stego Timer", headX: 58, eyeAt: [52, -20], cap: [46, -24, .7, 12, true], draw(d) {
       el("rect", { class: "leg legB d-dark", x: -24, y: -26, width: 10, height: 26, rx: 4.5 }, d);
       el("rect", { class: "leg legA d-dark", x: 16, y: -26, width: 10, height: 26, rx: 4.5 }, d);
       const tail = el("g", { class: "tail" }, d);
@@ -286,7 +344,7 @@
       eye(head, 52, -20); smile(head, 55, -13);
       el("circle", { class: "d-light", cx: 45, cy: -14, r: 2.4, opacity: .8 }, head);
     }},
-    trike: { name: "Triceratops", title: "Trike Timer", headX: 66, draw(d) {
+    trike: { name: "Triceratops", title: "Trike Timer", headX: 66, eyeAt: [49, -26], cap: [31, -53, .8, -4, false], draw(d) {
       el("rect", { class: "leg legB d-dark", x: -28, y: -24, width: 12, height: 24, rx: 5 }, d);
       el("rect", { class: "leg legA d-dark", x: 10, y: -24, width: 12, height: 24, rx: 5 }, d);
       const tail = el("g", { class: "tail" }, d);
@@ -309,7 +367,7 @@
       el("path", { fill: HORN, d: "M57 -31 L61 -41 L62 -30 Z" }, head);
       eye(head, 49, -26); smile(head, 56, -17);
     }},
-    trex: { name: "T. rex", title: "T. rex Timer", headX: 60, draw(d) {
+    trex: { name: "T. rex", title: "T. rex Timer", headX: 60, eyeAt: [40, -81], cap: [38, -89, .9, 4, true], draw(d) {
       const far = el("g", { class: "leg legB" }, d);
       el("ellipse", { class: "d-dark", cx: -14, cy: -36, rx: 11, ry: 14 }, far);
       el("rect", { class: "d-dark", x: -18, y: -30, width: 9, height: 30, rx: 4 }, far);
@@ -333,7 +391,7 @@
       el("circle", { cx: 57, cy: -85, r: 1.1, fill: INK }, head);
       el("path", { d: "M34 -70.5 L59 -70.5", stroke: INK, "stroke-width": 1.4, "stroke-linecap": "round" }, head);
     }},
-    bronto: { name: "Brontosaurus", title: "Bronto Timer", headX: 60, draw(d) {
+    bronto: { name: "Brontosaurus", title: "Bronto Timer", headX: 60, eyeAt: [52, -92], cap: [47, -95, .7, 12, true], draw(d) {
       el("rect", { class: "leg legB d-dark", x: -30, y: -26, width: 12, height: 26, rx: 5 }, d);
       el("rect", { class: "leg legA d-dark", x: 6, y: -26, width: 12, height: 26, rx: 5 }, d);
       const tail = el("g", { class: "tail" }, d);
@@ -350,11 +408,91 @@
     }}
   };
 
+  function nightcap(parent, x, y, sc, rot) {
+    const outer = el("g", { transform: `translate(${x} ${y}) rotate(${rot}) scale(${sc})` }, parent);
+    const g = el("g", { class: "capInner" }, outer);
+    el("path", { d: "M10 0 Q9 -17 -2 -19 Q-15 -19 -22 -5 Q-12 -12 -6 -8 Q-9 -4 -10 0 Z", fill: "var(--cap)" }, g);
+    el("path", { d: "M-2 -19 Q-9 -18.5 -13 -14 Q-7 -15 -1 -12.5 Z", fill: "rgba(255,255,255,.35)" }, g);
+    el("rect", { x: -12, y: -3.5, width: 24, height: 6, rx: 3, fill: "#fff" }, g);
+    el("circle", { cx: -22, cy: -5, r: 4.5, fill: "#fff" }, g);
+    return outer;
+  }
+  function sleepyLid(parent, x, y) {
+    el("path", { class: "d-main", d: `M${x - 3.2} ${y + .4} A3.2 3.2 0 0 1 ${x + 3.2} ${y + .4} Z` }, parent);
+    el("path", { d: `M${x - 3} ${y + .4} L${x + 3} ${y + .4}`, stroke: INK, "stroke-width": 1.2, "stroke-linecap": "round" }, parent);
+  }
+  function dressForBed(d, kind) {
+    const D = DINOS[kind], head = d.querySelector(".head") || d;
+    sleepyLid(head, D.eyeAt[0], D.eyeAt[1]);
+    const [x, y, sc, rot, inHead] = D.cap;
+    nightcap(inHead ? head : d, x, y, sc, rot);
+  }
+  function buildBed(kind) {
+    const g = $("bedScene"); g.innerHTML = "";
+    // dream bubble with trees
+    const dream = el("g", { class: "dream" }, g);
+    [[-34, -80, 13], [-20, -91, 16], [0, -91, 15], [15, -80, 12], [-12, -73, 15], [5, -74, 13], [-29, -72, 11]].forEach(([x, y, r]) => el("circle", { cx: x, cy: y, r, fill: "#fff" }, dream));
+    el("ellipse", { cx: -10, cy: -70, rx: 27, ry: 3.2, fill: "#CDEBC5" }, dream);
+    el("rect", { x: -29.5, y: -79, width: 3, height: 9, rx: 1, fill: "#B07A4A" }, dream);
+    el("circle", { cx: -28, cy: -84, r: 7.5, fill: "#5DBB63" }, dream);
+    el("rect", { x: -12.3, y: -76, width: 2.6, height: 6, fill: "#B07A4A" }, dream);
+    el("path", { d: "M-20 -75 L-11 -98 L-2 -75 Z", fill: "#3E9B4F" }, dream);
+    el("rect", { x: 5.5, y: -79, width: 3, height: 9, rx: 1, fill: "#B07A4A" }, dream);
+    el("circle", { cx: 7, cy: -86, r: 8.5, fill: "#4FAE57" }, dream);
+    el("circle", { cx: 4, cy: -88, r: 1.6, fill: "#E85D75" }, dream);
+    el("circle", { cx: 10, cy: -83, r: 1.6, fill: "#E85D75" }, dream);
+    el("circle", { cx: 20, cy: -74, r: 4.5, fill: "#5DBB63" }, dream);
+    el("circle", { cx: 29, cy: -58, r: 4, fill: "#fff" }, g);
+    el("circle", { cx: 36, cy: -49, r: 2.5, fill: "#fff" }, g);
+    // bed
+    const wood = "#B07A4A", wood2 = "#8A5A3B";
+    el("rect", { x: -66, y: -9, width: 5, height: 9, rx: 1.5, fill: wood2 }, g);
+    el("rect", { x: 57, y: -9, width: 5, height: 9, rx: 1.5, fill: wood2 }, g);
+    el("rect", { x: 60, y: -46, width: 10, height: 46, rx: 4, fill: wood }, g);
+    el("rect", { x: -66, y: -17, width: 128, height: 9, rx: 3, fill: "#F4F1EA" }, g);
+    el("ellipse", { cx: 48, cy: -20, rx: 15, ry: 6, fill: "#fff" }, g);
+    const body = el("g", { class: "breathe" }, g);
+    if (kind === "stego") [[-42, 10], [-27, 13], [-11, 14], [5, 12], [19, 9]].forEach(([x, h]) => {
+      const top = -36 - (x > -20 && x < 10 ? 5 : 0);
+      el("path", { class: "d-dark", d: `M${x - 6} ${top + 6} L${x} ${top - h} L${x + 6} ${top + 6} Z` }, body);
+    });
+    el("path", { d: "M-62 -12 C-62 -32 -40 -42 -14 -42 C10 -42 30 -34 36 -16 L36 -12 Z", fill: "#7FA7E8" }, body);
+    el("path", { d: "M14 -38 C24 -34 32 -26 36 -16 L36 -12 L26 -12 C24 -22 20 -30 10 -36 Z", fill: "#fff", opacity: .55 }, body);
+    [[-44, -24], [-26, -33], [-8, -27], [-32, -17], [0, -36], [-14, -18]].forEach(([x, y]) => el("circle", { cx: x, cy: y, r: 2.2, fill: "#fff", opacity: .45 }, body));
+    el("rect", { x: -72, y: -30, width: 10, height: 30, rx: 4, fill: wood }, g);
+    el("path", { class: "d-main", d: "M-60 -24 C-72 -24 -82 -20 -92 -10 C-80 -14 -70 -16 -60 -17 Z" }, g);
+    if (kind === "stego") { el("path", { class: "d-dark", d: "M-84 -15 L-90 -24 L-80 -17 Z" }, g); el("path", { class: "d-dark", d: "M-76 -18 L-79 -28 L-72 -20 Z" }, g); }
+    // sleeping head on the pillow
+    const head = el("g", {}, g);
+    if (kind === "trike") {
+      el("circle", { class: "d-dark", cx: 35, cy: -34, r: 13 }, head);
+      [[-2.4], [-1.8], [-1.2]].forEach(([a]) => el("circle", { class: "d-light", cx: 35 + Math.cos(a) * 9, cy: -34 + Math.sin(a) * 9, r: 1.8 }, head));
+    }
+    el("ellipse", { class: "d-main", cx: 44, cy: -29, rx: 13, ry: 10.5 }, head);
+    el("ellipse", { class: "d-main", cx: 57, cy: -25, rx: kind === "bronto" ? 9 : 11, ry: kind === "trex" ? 8 : 6.5 }, head);
+    if (kind === "trike") {
+      el("path", { fill: "#FFF3D6", d: "M47 -37 L60 -50 L52 -35 Z" }, head);
+      el("path", { fill: "#FFF3D6", d: "M62 -29 L66 -36 L67 -28 Z" }, head);
+    }
+    if (kind === "trex") el("rect", { class: "d-dark", x: 39, y: -39, width: 12, height: 3, rx: 1.5 }, head);
+    if (kind === "bronto") [[39, -33, 1.8], [44, -37, 1.4], [37, -26, 1.3]].forEach(([x, y, r]) => el("circle", { class: "d-dark", cx: x, cy: y, r }, head));
+    el("path", { d: "M44 -31 Q47.5 -27.5 51 -31", stroke: INK, "stroke-width": 1.6, fill: "none", "stroke-linecap": "round" }, head);
+    el("ellipse", { cx: 49, cy: -24, rx: 3, ry: 2, fill: "#E85D75", opacity: .4 }, head);
+    if (kind === "trex") ["M57 -21.5 L59 -18 L61 -21.8 Z", "M62 -22.4 L63.8 -19.2 L65.5 -23 Z"].forEach(t => el("path", { fill: "#fff", d: t }, head));
+    el("path", { d: "M56 -21.5 Q60.5 -19.5 66 -23", stroke: INK, "stroke-width": 1.4, fill: "none", "stroke-linecap": "round" }, head);
+    nightcap(head, 40, -38, .85, -18);
+    // Zzz
+    [[66, -46, 9], [73, -58, 12], [82, -72, 15]].forEach(([x, y, f]) => {
+      const t = el("text", { class: "zz", x, y, "font-size": f, "font-weight": 800, fill: "#fff" }, g); t.textContent = "z";
+    });
+  }
+
   function setDino(kind) {
     if (!DINOS[kind]) kind = "stego";
     settings.kind = kind;
     const d = $("dino"); d.innerHTML = "";
     DINOS[kind].draw(d);
+    if (settings.bedtime) dressForBed(d, kind);
     buildPlants(DINOS[kind].headX);
     document.title = DINOS[kind].title;
     document.querySelectorAll(".dbtn").forEach(b => b.classList.toggle("on", b.dataset.kind === kind));
@@ -391,8 +529,11 @@
     $("dinoPos").setAttribute("transform", `rotate(${deg} ${CX} ${CY}) translate(${CX} ${CY - R})`);
     $("arc").setAttribute("stroke-dashoffset", 100 - p * 100);
     for (const pl of plants) pl.g.classList.toggle("eaten", e > 0 && deg >= pl.deg - 0.001);
-    $("time").textContent = done ? "Done!" : fmt(settings.durMs - e);
-    $("sub").textContent = done ? "ALL EATEN" : running ? "MUNCHING" : e > 0 ? "PAUSED" : "READY";
+    const bed = settings.bedtime;
+    $("time").textContent = done ? (bed ? "Goodnight" : "Done!") : fmt(settings.durMs - e);
+    $("time").setAttribute("font-size", done && bed ? 30 : 50);
+    $("time").setAttribute("y", done && bed ? 205 : 212);
+    $("sub").textContent = done ? (bed ? "SWEET DREAMS" : "ALL EATEN") : running ? (bed ? "OFF TO BED" : "MUNCHING") : e > 0 ? "PAUSED" : (bed ? "BEDTIME" : "READY");
     if (running && p >= 1) finish();
   }
   function loop() { draw(); if (running) rafId = requestAnimationFrame(loop); }
@@ -419,11 +560,17 @@
   }
   function reset() {
     running = false; done = false; elapsedBefore = 0; clearTimeout(endTimer); cancelAnimationFrame(rafId);
-    svg.classList.remove("walking", "done"); lockScreen(false); updateButtons(); draw();
+    svg.classList.remove("walking", "done", "asleep"); lockScreen(false); updateButtons(); draw();
   }
   function finish() {
     running = false; done = true; elapsedBefore = settings.durMs; clearTimeout(endTimer); cancelAnimationFrame(rafId);
-    svg.classList.remove("walking"); svg.classList.add("done");
+    svg.classList.remove("walking");
+    if (settings.bedtime) {
+      buildBed(settings.kind); svg.classList.add("asleep");
+      lockScreen(false); updateButtons(); draw(); lullaby();
+      return;
+    }
+    svg.classList.add("done");
     lockScreen(false); updateButtons(); draw(); chime(); confetti();
     try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {}
   }
@@ -531,6 +678,17 @@
       if (alive && t < 10000) requestAnimationFrame(step); else ctx.clearRect(0, 0, W, H);
     })(t0);
   }
+  function lullaby() {
+    if (!settings.sound || !audioCtx) return;
+    const t0 = audioCtx.currentTime;
+    [659, 587, 523, 440, 392, 523].forEach((f, i) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = t0 + i * .5;
+      o.type = "triangle"; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.12, t + .05);
+      g.gain.exponentialRampToValueAtTime(.001, t + 1.1);
+      o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t + 1.15);
+    });
+  }
   function chime() {
     if (!settings.sound || !audioCtx) return;
     const t0 = audioCtx.currentTime;
@@ -583,7 +741,7 @@
       inp.onchange = () => { settings[key] = inp.value; save(); applyColours(); };
       pk.appendChild(inp); box.appendChild(pk);
     };
-    make("bgSw", BG_SWATCHES, "bg");
+    make("bgSw", settings.bedtime ? NIGHT_SWATCHES : BG_SWATCHES, settings.bedtime ? "bgNight" : "bg");
     make("dinoSw", DINO_SWATCHES, "dino");
   }
 
@@ -617,6 +775,16 @@
   $("sound").onchange = e => { settings.sound = e.target.checked; save(); };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { draw(); if (running) lockScreen(true); } });
 
+  function setMode(bed) {
+    settings.bedtime = bed; save();
+    document.documentElement.classList.toggle("bedtime", bed);
+    $("dayBtn").classList.toggle("on", !bed); $("bedBtn").classList.toggle("on", bed);
+    setDino(settings.kind); applyColours(); reset();
+  }
+  $("dayBtn").onclick = () => setMode(false);
+  $("bedBtn").onclick = () => setMode(true);
+  document.documentElement.classList.toggle("bedtime", !!settings.bedtime);
+  $("dayBtn").classList.toggle("on", !settings.bedtime); $("bedBtn").classList.toggle("on", !!settings.bedtime);
   setDino(settings.kind); applyColours(); renderPresets(); draw(); updateButtons();
 })();
 </script>
