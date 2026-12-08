@@ -73,7 +73,7 @@
   #reset{width:100%; padding:13px; background:rgba(31,42,51,.08)}
   .row.left{justify-content:flex-start}
   /* corner hold button: gear when idle, pause while running */
-  #corner{position:fixed; top:max(10px, env(safe-area-inset-top)); right:8px; width:64px; height:64px; padding:0; border-radius:50%;
+  #corner{position:absolute; top:max(10px, env(safe-area-inset-top)); right:8px; width:64px; height:64px; padding:0; border-radius:50%;
     background:transparent; color:var(--ink); opacity:.5; z-index:20; touch-action:none; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none}
   #corner:active{transform:none}
   #corner svg{position:absolute; inset:0; width:100%; height:100%; transform:rotate(-90deg)}
@@ -91,9 +91,9 @@
   #sheetBack{position:fixed; inset:0; background:transparent; visibility:hidden; pointer-events:none; transition:background .25s, visibility 0s .25s; z-index:30}
   #sheetBack.open{background:rgba(0,0,0,.35); visibility:visible; pointer-events:auto; transition:background .25s}
   #sheet{position:fixed; left:50%; bottom:0; width:min(100vw, 520px); max-height:86vh; overflow-y:auto; -webkit-overflow-scrolling:touch;
-    transform:translate(-50%, 105%); transition:transform .3s cubic-bezier(.2,.8,.2,1); z-index:31; color:#1F2A33;
+    transform:translate(-50%, 105%); visibility:hidden; transition:transform .3s cubic-bezier(.2,.8,.2,1), visibility 0s .3s; z-index:31; color:#1F2A33;
     background:#F7F5F0; border-radius:24px 24px 0 0; padding:6px 18px max(18px, env(safe-area-inset-bottom))}
-  #sheet.open{transform:translate(-50%, 0)}
+  #sheet.open{transform:translate(-50%, 0); visibility:visible; transition:transform .3s cubic-bezier(.2,.8,.2,1)}
   .sheetHead{display:flex; align-items:center; justify-content:space-between; font-weight:800; font-size:1.05rem; padding:10px 0 6px; position:sticky; top:0; background:#F7F5F0; z-index:1}
   #closeSheet{background:#1F2A33; color:#fff; padding:8px 18px}
   #sheet .chip{background:rgba(31,42,51,.08)} #sheet .chip.on{background:#1F2A33; color:#fff}
@@ -210,10 +210,10 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 24</div>
+    <div id="ver">version 25</div>
   </div>
 
-<canvas id="confetti" aria-hidden="true" style="position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
+<canvas id="confetti" aria-hidden="true" style="display:none; position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
 <script>
 (() => {
   const NS = "http://www.w3.org/2000/svg";
@@ -702,11 +702,12 @@
   }
   function stopCelebration() {
     celebToken++;
-    const cv = $("confetti"); cv.getContext("2d").clearRect(0, 0, cv.width, cv.height);
+    const cv = $("confetti"); cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); cv.style.display = "none";
   }
   function celebrate(style) {
     const my = ++celebToken;
     const cv = $("confetti"), ctx = cv.getContext("2d");
+    cv.style.display = "block";
     const dpr = window.devicePixelRatio || 1, W = innerWidth, H = innerHeight;
     cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -897,7 +898,7 @@
         else ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h * Math.abs(Math.cos(t / 150 + b.wob)) + 1);
         ctx.restore();
       }
-      if (alive && t < END) requestAnimationFrame(step); else if (my === celebToken) ctx.clearRect(0, 0, W, H);
+      if (alive && t < END) requestAnimationFrame(step); else if (my === celebToken) { ctx.clearRect(0, 0, W, H); cv.style.display = "none"; }
     })(t0);
   }
   function lullaby() {
