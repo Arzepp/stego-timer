@@ -244,7 +244,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 33</div>
+    <div id="ver">version 34</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -404,7 +404,7 @@
   const smile = (g, x, y) => el("path", { d: `M${x} ${y} Q${x + 3} ${y + 1} ${x + 6} ${y - 1}`, stroke: INK, "stroke-width": 1.4, fill: "none", "stroke-linecap": "round" }, g);
 
   const DINOS = {
-    stego: { name: "Stegosaurus", title: "Stego Timer", headX: 58, eyeAt: [52, -20], cap: [46, -24, .7, 12, true], party: [42, -23, .62, -16, true], draw(d) {
+    stego: { name: "Stegosaurus", title: "Stego Timer", headX: 58, eyeAt: [52, -20], cap: [41, -23, .64, -6, true], party: [42, -23, .62, -16, true], draw(d) {
       el("rect", { class: "leg legB d-dark", x: -24, y: -26, width: 10, height: 26, rx: 4.5 }, d);
       el("rect", { class: "leg legA d-dark", x: 16, y: -26, width: 10, height: 26, rx: 4.5 }, d);
       const tail = el("g", { class: "tail" }, d);
@@ -449,7 +449,7 @@
       el("path", { fill: HORN, d: "M57 -31 L61 -41 L62 -30 Z" }, head);
       eye(head, 49, -26); smile(head, 56, -17);
     }},
-    trex: { name: "T. rex", title: "T. rex Timer", headX: 60, eyeAt: [40, -81], cap: [38, -89, .9, 4, true], party: [31, -89, .78, -12, true], draw(d) {
+    trex: { name: "T. rex", title: "T. rex Timer", headX: 60, eyeAt: [40, -81], cap: [29, -88, .82, -8, true], party: [31, -89, .78, -12, true], draw(d) {
       const far = el("g", { class: "leg legB" }, d);
       el("ellipse", { class: "d-dark", cx: -14, cy: -36, rx: 11, ry: 14 }, far);
       el("rect", { class: "d-dark", x: -18, y: -30, width: 9, height: 30, rx: 4 }, far);
@@ -473,7 +473,7 @@
       el("circle", { cx: 57, cy: -85, r: 1.1, fill: INK }, head);
       el("path", { d: "M34 -70.5 L59 -70.5", stroke: INK, "stroke-width": 1.4, "stroke-linecap": "round" }, head);
     }},
-    bronto: { name: "Brontosaurus", title: "Bronto Timer", headX: 60, eyeAt: [52, -92], cap: [47, -95, .7, 12, true], party: [44, -94, .55, -20, true], draw(d) {
+    bronto: { name: "Brontosaurus", title: "Bronto Timer", headX: 60, eyeAt: [52, -92], cap: [43, -94, .58, -4, true], party: [44, -94, .55, -20, true], draw(d) {
       el("rect", { class: "leg legB d-dark", x: -30, y: -26, width: 12, height: 26, rx: 5 }, d);
       el("rect", { class: "leg legA d-dark", x: 6, y: -26, width: 12, height: 26, rx: 5 }, d);
       const tail = el("g", { class: "tail" }, d);
