@@ -244,7 +244,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 32</div>
+    <div id="ver">version 33</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -1210,12 +1210,11 @@
       for (let k = 0; k < 5; k++) ducks.push({ dir, lane, delay: d0 + k * 520, speed: sp, s: k === 0 ? 2.4 : 1.5, ph: Math.random() * 6 });
     }
     const drawDuck = (x, y, s, dir, t, ph) => {
-      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t / 140 + ph) * .14); ctx.scale(s * dir, s);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t / 700 + ph) * .06); ctx.scale(s * dir, s);
       Fl(tri([-10, -2, -15, -9, -7, -5]), "#F6C445");
       Fl(ell(0, -4, 10.5, 6.5), "#F6C445"); Fl(ell(-1.5, -4.6, 5.2, 3.2, -.2), "#E9B23A");
       Fl(ell(6, -12, 5.4, 5.2), "#F6C445"); Fl(ell(11.4, -11.2, 3.4, 1.8), "#F28C38");
       Fl(ell(7.4, -13.4, 1.1, 1.1), "#1F2A33"); Fl(ell(4.4, -10, 1.4, .9), "rgba(232,93,117,.35)");
-      Ln([-3, 2, -4, 4.5], "#F28C38", 1.6); Ln([3, 2, 4, 4.5], "#F28C38", 1.6);
       ctx.restore();
     };
     // ---- bath: bubbles drifting up and down, some popping ----
@@ -1342,7 +1341,7 @@
         if (t < d.delay) { alive++; continue; }
         const x = d.dir > 0 ? -40 + d.speed * (t - d.delay) / 1000 : W + 40 - d.speed * (t - d.delay) / 1000;
         if (x < -60 || x > W + 60) continue; alive++;
-        ctx.globalAlpha = fade; drawDuck(x, d.lane - Math.abs(Math.sin(t / 160 + d.ph)) * 3, d.s, d.dir, t, d.ph);
+        ctx.globalAlpha = fade; drawDuck(x, d.lane + Math.sin(t / 600 + d.ph) * 3, d.s, d.dir, t, d.ph);
       }
       if (style === "bubbles") {
         alive++;
