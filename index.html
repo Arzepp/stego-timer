@@ -148,7 +148,22 @@
   @keyframes scuttle{from{transform:translateX(-3px)} to{transform:translateX(3px)}}
   .floaty{transform-box:fill-box; animation:floaty 2.6s ease-in-out infinite alternate}
   @keyframes floaty{from{transform:translateY(2px) rotate(-4deg)} to{transform:translateY(-2px) rotate(4deg)}}
+  /* bath */
+  .bath body{background-image:linear-gradient(rgba(255,255,255,.5) 2px, transparent 2px), linear-gradient(90deg, rgba(255,255,255,.5) 2px, transparent 2px); background-size:46px 46px; background-position:-1px -1px}
+  #tubDuck{display:none}
+  .bath #tubDuck{display:inline}
+  .duckBob{transform-box:fill-box; transform-origin:50% 100%; animation:duckBob 1.8s ease-in-out infinite alternate}
+  @keyframes duckBob{from{transform:translateY(0) rotate(-6deg)} to{transform:translateY(-2px) rotate(6deg)}}
+  #groundFill{fill:var(--ground)}
+  .draining #groundFill{fill:#F4FBFD; transition:fill 1.4s ease-in}
+  #drainSwirl{display:none; transform-box:fill-box; transform-origin:50% 50%}
+  .draining #drainSwirl{display:inline; animation:drainSpin .7s linear infinite}
+  .drained #drainSwirl{display:none}
+  @keyframes drainSpin{from{transform:rotate(0) scale(1)} to{transform:rotate(-360deg) scale(.9)}}
+  .twinkle{transform-box:fill-box; transform-origin:50% 50%; animation:twinkleS 1.2s ease-in-out infinite alternate}
+  @keyframes twinkleS{from{transform:scale(.6); opacity:.5} to{transform:scale(1.1); opacity:1}}
   @media (prefers-reduced-motion: reduce){
+    .duckBob,#drainSwirl,.twinkle{animation:none}
     .dreamSwing,.scuttle,.floaty{animation:none}
     .partyHat{animation:none}
     .bedtime #sky circle,.walking .capInner,.zz,.dream,.breathe{animation:none} .zz{opacity:.8}
@@ -164,7 +179,8 @@
       <g id="moon"><circle cx="30" cy="150" r="16" fill="#FFE9A8"/><circle cx="38" cy="144" r="14" fill="var(--bg)"/></g>
       <!-- planet -->
       <circle cx="200" cy="200" r="104" fill="var(--ground-edge)"/>
-      <circle cx="200" cy="200" r="98" fill="var(--ground)"/>
+      <circle id="groundFill" cx="200" cy="200" r="98"/>
+      <g id="drainSwirl"><path d="M200 200 m0 -6 a6 6 0 1 1 -6 6 a12 12 0 0 1 12 -12 a18 18 0 0 1 18 18 a26 26 0 0 1 -26 26 a34 34 0 0 1 -34 -34" fill="none" stroke="#7CC8E6" stroke-width="4" stroke-linecap="round" opacity=".7"/><circle cx="200" cy="200" r="4" fill="#9AA3AD"/></g>
       <circle cx="200" cy="200" r="86" fill="none" stroke="var(--track)" stroke-width="8"/>
       <circle id="arc" cx="200" cy="200" r="86" fill="none" stroke="var(--dino)" stroke-width="8"
               stroke-linecap="round" pathLength="100" stroke-dasharray="100 100" stroke-dashoffset="100"
@@ -172,6 +188,12 @@
       <text id="time" class="time" x="200" y="212" font-size="50" text-anchor="middle">5:00</text>
       <text id="sub" class="sub" x="200" y="242" font-size="15" text-anchor="middle">READY</text>
       <g id="plants"></g>
+      <g id="tubDuck" transform="translate(150 266)"><g class="duckBob">
+        <path d="M-12 1 Q0 5 12 1" stroke="#7CC8E6" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+        <path d="M-10 -2 L-14 -8 L-7 -5 Z" fill="#F6C445"/><ellipse cx="0" cy="-3" rx="10" ry="6" fill="#F6C445"/>
+        <ellipse cx="-1" cy="-3.5" rx="5" ry="3" fill="#E9B23A"/><circle cx="6" cy="-10" r="5" fill="#F6C445"/>
+        <ellipse cx="11" cy="-9.4" rx="3.2" ry="1.7" fill="#F28C38"/><circle cx="7.4" cy="-11.4" r="1" fill="#1F2A33"/>
+      </g></g>
       <g id="bedScene" transform="translate(200 96)"></g>
       <g id="dinoPos"><g id="dinoBob"><g id="dino"></g></g></g>
     </svg>
@@ -193,6 +215,7 @@
     <div class="sheetHead"><span>Grown-ups</span><button id="closeSheet">Done</button></div>
     <div class="row mode">
       <button id="dayBtn" class="chip">☀️ Daytime</button>
+      <button id="bathBtn" class="chip">🛁 Bath</button>
       <button id="bedBtn" class="chip">🌙 Bedtime</button>
     </div>
     <div class="setting"><div class="label">Time</div>
@@ -221,7 +244,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 30</div>
+    <div id="ver">version 31</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -244,7 +267,9 @@
   };
 
   /* ---------- settings ---------- */
-  let settings = { bg: BG_SWATCHES[0], dino: DINO_SWATCHES[0], durMs: 5 * 60000, sound: true, kind: "stego", bedtime: false, bgNight: "#1E2A4A" };
+  let settings = { bg: BG_SWATCHES[0], dino: DINO_SWATCHES[0], durMs: 5 * 60000, sound: true, kind: "stego", bedtime: false, bgNight: "#1E2A4A", bath: false, bgBath: "#CDEEF6", durByMode: {} };
+  const BATH_SWATCHES = ["#CDEEF6", "#E3F1FB", "#D8E4FF", "#FBE3EC", "#E4F5DC", "#F7F0D6"];
+  const modeOf = () => settings.bath ? "bath" : settings.bedtime ? "bed" : "day";
   try { Object.assign(settings, JSON.parse(localStorage.getItem("stegoTimer") || "{}")); } catch (e) {}
   const save = () => { try { localStorage.setItem("stegoTimer", JSON.stringify(settings)); } catch (e) {} };
 
@@ -269,12 +294,12 @@
     root.setProperty("--dino", settings.dino);
     root.setProperty("--dino-dark", hsl(h, s, l - 16));
     root.setProperty("--dino-light", hsl(h, s - 10, l + 20));
-    const bg = settings.bedtime ? settings.bgNight : settings.bg;
+    const bg = settings.bath ? settings.bgBath : settings.bedtime ? settings.bgNight : settings.bg;
     root.setProperty("--bg", bg);
     root.setProperty("--cap", hsl((h + 180) % 360, 65, 64));
-    root.setProperty("--ground", settings.bedtime ? "#EFE3C4" : "#FFF3D6");
-    root.setProperty("--ground-edge", settings.bedtime ? "#C9AE72" : "#E8C98A");
-    root.setProperty("--track", settings.bedtime ? "#DECB9C" : "#F2DDB0");
+    root.setProperty("--ground", settings.bath ? "#BDE6F4" : settings.bedtime ? "#EFE3C4" : "#FFF3D6");
+    root.setProperty("--ground-edge", settings.bath ? "#FFFFFF" : settings.bedtime ? "#C9AE72" : "#E8C98A");
+    root.setProperty("--track", settings.bath ? "#A6DBEE" : settings.bedtime ? "#DECB9C" : "#F2DDB0");
     const dark = luminance(bg) < .25;
     root.setProperty("--ink", dark ? "#F4F1EA" : "#1F2A33");
     document.querySelector('meta[name="theme-color"]').setAttribute("content", bg);
@@ -349,6 +374,16 @@
       el("path", { d: starPath(5, -20, 4.5, 2), fill: "#FFE9A8" }, g);
     }
   ];
+  const bub = (g, x, y, r) => {
+    el("circle", { cx: x, cy: y, r, fill: "rgba(255,255,255,.55)", stroke: "#7CC8E6", "stroke-width": 1.2 }, g);
+    el("ellipse", { cx: x - r * .35, cy: y - r * .38, rx: r * .28, ry: r * .2, fill: "#fff", transform: `rotate(-30 ${x - r * .35} ${y - r * .38})` }, g);
+  };
+  const bubbleShapes = [
+    g => { bub(g, 0, -10, 8); bub(g, 8, -4, 3.6); },
+    g => { bub(g, -3, -7, 6); bub(g, 5, -15, 5); bub(g, 6, -4, 3); },
+    g => { bub(g, 0, -11, 9.5); },
+    g => { bub(g, -5, -5, 4.5); bub(g, 3, -12, 6.5); }
+  ];
   let plants = [];
   function buildPlants(headX) {
     const headDeg = headX / R * 180 / Math.PI;
@@ -357,7 +392,7 @@
       const deg = headDeg + 360 * i / N;   // plant 0 sits at the mouth and is the first bite
       const pos = el("g", { transform: `rotate(${deg} ${CX} ${CY}) translate(${CX} ${CY - R})` }, $("plants"));
       const g = el("g", { class: "plant" }, pos);
-      const shapes = settings.bedtime ? starShapes : plantShapes;
+      const shapes = settings.bath ? bubbleShapes : settings.bedtime ? starShapes : plantShapes;
       shapes[i % shapes.length](g);
       plants.push({ deg: deg - headDeg, g });    // dino angle at which it gets eaten
     }
@@ -382,7 +417,7 @@
         el("path", { class: "d-dark", d: `M${x - 7} ${surf} L${x - 6} ${surf - h * .6} L${x} ${surf - h} L${x + 6} ${surf - h * .6} L${x + 7} ${surf} Z` }, d);
       });
       el("path", { class: "d-main", d: "M22 -50 C36 -46 44 -36 47 -22 L35 -17 C33 -26 28 -31 18 -31 Z" }, d);
-      el("ellipse", { class: "d-main", cx: 0, cy: bodyCy, rx: bodyRx, ry: bodyRy }, d);
+      el("ellipse", { class: "d-main body", cx: 0, cy: bodyCy, rx: bodyRx, ry: bodyRy }, d);
       el("ellipse", { class: "d-light", cx: 3, cy: -24, rx: 25, ry: 7.5 }, d);
       el("rect", { class: "leg legA d-main", x: -16, y: -28, width: 11, height: 28, rx: 5 }, d);
       el("rect", { class: "leg legB d-main", x: 22, y: -28, width: 11, height: 28, rx: 5 }, d);
@@ -396,7 +431,7 @@
       el("rect", { class: "leg legA d-dark", x: 10, y: -24, width: 12, height: 24, rx: 5 }, d);
       const tail = el("g", { class: "tail" }, d);
       el("path", { class: "d-main", d: "M-28 -42 C-46 -40 -58 -32 -68 -22 C-52 -24 -40 -24 -26 -26 Z" }, tail);
-      el("ellipse", { class: "d-main", cx: -4, cy: -34, rx: 33, ry: 20 }, d);
+      el("ellipse", { class: "d-main body", cx: -4, cy: -34, rx: 33, ry: 20 }, d);
       el("ellipse", { class: "d-light", cx: -2, cy: -23, rx: 24, ry: 7 }, d);
       el("rect", { class: "leg legA d-main", x: -20, y: -26, width: 13, height: 26, rx: 6 }, d);
       el("rect", { class: "leg legB d-main", x: 16, y: -26, width: 13, height: 26, rx: 6 }, d);
@@ -422,7 +457,7 @@
       const tail = el("g", { class: "tail" }, d);
       el("path", { class: "d-main", d: "M-24 -60 C-46 -58 -64 -52 -82 -42 C-62 -40 -44 -42 -24 -38 Z" }, tail);
       el("path", { class: "d-main", d: "M8 -64 C16 -74 22 -78 30 -76 L34 -62 C26 -60 20 -56 16 -50 Z" }, d);
-      el("ellipse", { class: "d-main", cx: -6, cy: -50, rx: 30, ry: 19, transform: "rotate(-18 -6 -50)" }, d);
+      el("ellipse", { class: "d-main body", cx: -6, cy: -50, rx: 30, ry: 19, transform: "rotate(-18 -6 -50)" }, d);
       el("ellipse", { class: "d-light", cx: 4, cy: -44, rx: 17, ry: 8, transform: "rotate(-35 4 -44)" }, d);
       el("path", { class: "d-dark", d: "M14 -50 L26 -46 L27 -42 L24 -42 L23 -44 L14 -46 Z" }, d);
       const near = el("g", { class: "leg legA" }, d);
@@ -444,7 +479,7 @@
       const tail = el("g", { class: "tail" }, d);
       el("path", { class: "d-main", d: "M-34 -42 C-58 -40 -76 -30 -90 -12 C-72 -18 -54 -24 -32 -26 Z" }, tail);
       el("path", { class: "d-main", d: "M12 -48 C28 -56 36 -72 40 -88 L51 -86 C47 -66 40 -48 24 -30 Z" }, d);
-      el("ellipse", { class: "d-main", cx: -8, cy: -34, rx: 34, ry: 20 }, d);
+      el("ellipse", { class: "d-main body", cx: -8, cy: -34, rx: 34, ry: 20 }, d);
       el("ellipse", { class: "d-light", cx: -6, cy: -22, rx: 25, ry: 7 }, d);
       [[-20, -44, 4], [-6, -48, 3.2], [-30, -37, 2.6], [8, -44, 3]].forEach(([x, y, r]) => el("circle", { class: "d-dark", cx: x, cy: y, r }, d));
       el("rect", { class: "leg legA d-main", x: -22, y: -28, width: 13, height: 28, rx: 6 }, d);
@@ -476,6 +511,44 @@
     [[-3, -31], [3, -31], [0, -33]].forEach(([cx, cy]) => el("circle", { cx, cy, r: 2.6, fill: "#F6C445" }, g));
   }
   const removePartyHat = () => document.querySelectorAll(".partyHatOuter").forEach(n => n.remove());
+  function showerCap(kind) {
+    const d = $("dino"), D = DINOS[kind], head = d.querySelector(".head") || d;
+    const [x, y, sc, rot, inHead] = D.party;
+    const g = el("g", { class: "showerCap", transform: `translate(${x} ${y + 1}) rotate(${rot * .5}) scale(${sc * 1.15})` }, inHead ? head : d);
+    el("path", { d: "M-12 0 Q-12 -15 0 -16 Q12 -15 12 0 Z", fill: "var(--cap)" }, g);
+    [[-6, -8], [0, -12.5], [5, -6], [-1, -4.5], [7, -11]].forEach(([cx, cy]) => el("circle", { cx, cy, r: 1.3, fill: "#fff", opacity: .8 }, g));
+    for (let i = -12; i <= 12; i += 3) el("circle", { cx: i, cy: .6, r: 2.3, fill: "var(--cap)" }, g);
+  }
+  function pyjamas() {
+    const d = $("dino"); d.dataset.pj = "1";
+    d.querySelectorAll(".showerCap").forEach(n => n.remove());
+    const hue = c => hexToHsl(c)[0], dh = hue(settings.dino);
+    const cols = ["#8E6CE0", "#3FA7D6", "#E85D75", "#5DBB63", "#F28C38"].filter(c => { const x = Math.abs(hue(c) - dh); return Math.min(x, 360 - x) > 40; });
+    const pj = pick(cols);
+    d.querySelectorAll(".body, .leg").forEach(n => { n.style.fill = pj; });
+    d.querySelectorAll(".leg").forEach(n => { n.style.filter = "brightness(.92)"; });
+    const b = d.querySelector(".body");
+    const g = el("g", { transform: b.getAttribute("transform") || "" }, d);
+    const cx = +b.getAttribute("cx"), cy = +b.getAttribute("cy"), rx = +b.getAttribute("rx"), ry = +b.getAttribute("ry");
+    for (let i = 0; i < 9; i++) {
+      const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * .72;
+      const x = cx + Math.cos(a) * rx * r, y = cy + Math.sin(a) * ry * r;
+      el("path", { d: starPath(x, y, 2.6, 1.1), fill: "#fff", opacity: .85 }, g);
+    }
+    d.insertBefore(g, d.querySelector(".leg.legA.d-main") || d.querySelector(".head"));
+    dressForBed(d, settings.kind);
+    d.querySelectorAll(".capInner path:first-child").forEach(n => n.setAttribute("fill", pj));
+  }
+  function buildTowel(kind) {
+    const g = $("bedScene"); g.innerHTML = "";
+    el("rect", { x: -78, y: -6, width: 156, height: 6, rx: 3, fill: "#F9C9D4" }, g);
+    for (let x = -74; x <= 74; x += 6) el("path", { d: `M${x} 0 L${x} 3`, stroke: "#F9C9D4", "stroke-width": 1.6, "stroke-linecap": "round" }, g);
+    const towel = pick(["#7FC8E8", "#F6C445", "#F29BB0", "#B9A7F2"]);
+    sleeper(place(g, 0, -6, 1), kind, dinoColours(), { blanket: towel, dots: false, fold: false, pillow: false, zzz: false, cap: false, awake: true, hood: towel, hoodSpikes: "rgba(0,0,0,.18)", stripes: "#fff" });
+    [[-70, -60, 5], [-40, -80, 4], [74, -64, 5], [56, -88, 3.6], [-8, -96, 4]].forEach(([x, y, r], i) => {
+      const s2 = el("path", { class: "twinkle", d: starPath(x, y, r, r * .42), fill: i % 2 ? "#fff" : "#F6C445" }, g); s2.style.animationDelay = (i * .25) + "s";
+    });
+  }
   function sleepyLid(parent, x, y) {
     el("path", { class: "d-main", d: `M${x - 3.2} ${y + .4} A3.2 3.2 0 0 1 ${x + 3.2} ${y + .4} Z` }, parent);
     el("path", { d: `M${x - 3} ${y + .4} L${x + 3} ${y + .4}`, stroke: INK, "stroke-width": 1.2, "stroke-linecap": "round" }, parent);
@@ -505,6 +578,7 @@
     el("path", { d: "M-62 -12 C-62 -32 -40 -42 -14 -42 C10 -42 30 -34 36 -16 L36 -12 Z", fill: o.blanket || "#7FA7E8" }, body);
     if (o.fold !== false) el("path", { d: "M14 -38 C24 -34 32 -26 36 -16 L36 -12 L26 -12 C24 -22 20 -30 10 -36 Z", fill: "#fff", opacity: .5 }, body);
     if (o.dots !== false) [[-44, -24], [-26, -33], [-8, -27], [-32, -17], [0, -36], [-14, -18]].forEach(([x, y]) => el("circle", { cx: x, cy: y, r: 2.2, fill: "#fff", opacity: .45 }, body));
+    if (o.stripes) ["M-56 -24 C-40 -36 -20 -40 0 -40", "M-60 -16 C-44 -30 -20 -34 6 -33"].forEach(d => el("path", { d, stroke: o.stripes, "stroke-width": 3.2, fill: "none", "stroke-linecap": "round", opacity: .85 }, body));
     if (o.leaf) {
       el("path", { d: "M-58 -14 Q-14 -34 34 -15", stroke: "#3E9B4F", "stroke-width": 1.8, fill: "none", "stroke-linecap": "round" }, body);
       [[-40, -20, -46, -32], [-22, -25, -28, -38], [-4, -27, -6, -40], [14, -25, 18, -37], [-30, -22, -26, -14], [-8, -26, -4, -16], [12, -24, 18, -15]].forEach(([x1, y1, x2, y2]) =>
@@ -526,11 +600,16 @@
     }
     if (kind === "trex") el("rect", { fill: C.dark, x: 39, y: -39, width: 12, height: 3, rx: 1.5 }, head);
     if (kind === "bronto") [[39, -33, 1.8], [44, -37, 1.4], [37, -26, 1.3]].forEach(([x, y, r]) => el("circle", { fill: C.dark, cx: x, cy: y, r }, head));
-    el("path", { d: "M44 -31 Q47.5 -27.5 51 -31", stroke: INK, "stroke-width": 1.6, fill: "none", "stroke-linecap": "round" }, head);
+    if (o.hood) {
+      el("path", { d: "M30 -22 C27 -43 51 -48 58 -33 C50 -38 41 -36 37 -22 Z", fill: o.hood }, head);
+      el("path", { d: "M36 -39 L39 -47 L43 -40 Z M44 -42 L48.5 -49 L51 -40 Z", fill: o.hoodSpikes || "#5FA9C9" }, head);
+    }
+    if (o.awake) { el("circle", { cx: 47.5, cy: -30.5, r: 2.4, fill: INK }, head); el("circle", { cx: 48.3, cy: -31.3, r: .8, fill: "#fff" }, head); }
+    else el("path", { d: "M44 -31 Q47.5 -27.5 51 -31", stroke: INK, "stroke-width": 1.6, fill: "none", "stroke-linecap": "round" }, head);
     el("ellipse", { cx: 49, cy: -24, rx: 3, ry: 2, fill: "#E85D75", opacity: .4 }, head);
     if (kind === "trex") ["M57 -21.5 L59 -18 L61 -21.8 Z", "M62 -22.4 L63.8 -19.2 L65.5 -23 Z"].forEach(t => el("path", { fill: "#fff", d: t }, head));
     el("path", { d: "M56 -21.5 Q60.5 -19.5 66 -23", stroke: INK, "stroke-width": 1.4, fill: "none", "stroke-linecap": "round" }, head);
-    nightcap(head, 40, -38, .85, -18, C.cap);
+    if (o.cap !== false) nightcap(head, 40, -38, .85, -18, C.cap);
     if (o.zzz !== false) [[66, -46, 9], [73, -58, 12], [82, -72, 15]].forEach(([x, y, f]) => {
       const t = el("text", { class: "zz", x, y, "font-size": f, "font-weight": 800, fill: "#fff" }, g); t.textContent = "z";
     });
@@ -700,9 +779,10 @@
   function setDino(kind) {
     if (!DINOS[kind]) kind = "stego";
     settings.kind = kind;
-    const d = $("dino"); d.innerHTML = "";
+    const d = $("dino"); d.innerHTML = ""; delete d.dataset.pj;
     DINOS[kind].draw(d);
     if (settings.bedtime) dressForBed(d, kind);
+    if (settings.bath) showerCap(kind);
     buildPlants(DINOS[kind].headX);
     document.title = DINOS[kind].title;
     document.querySelectorAll(".dbtn").forEach(b => b.classList.toggle("on", b.dataset.kind === kind));
@@ -739,11 +819,12 @@
     $("dinoPos").setAttribute("transform", `rotate(${deg} ${CX} ${CY}) translate(${CX} ${CY - R})`);
     $("arc").setAttribute("stroke-dashoffset", 100 - p * 100);
     for (const pl of plants) pl.g.classList.toggle("eaten", e > 0 && deg >= pl.deg - 0.001);
-    const bed = settings.bedtime;
-    $("time").textContent = done ? (bed ? "Goodnight" : "Done!") : fmt(settings.durMs - e);
-    $("time").setAttribute("font-size", done && bed ? 30 : 50);
-    $("time").setAttribute("y", done && bed ? 205 : 212);
-    $("sub").textContent = done ? (bed ? "SWEET DREAMS" : "ALL EATEN") : running ? (bed ? "OFF TO BED" : "MUNCHING") : e > 0 ? "PAUSED" : (bed ? "BEDTIME" : "READY");
+    const bed = settings.bedtime, bath = settings.bath, small = done && (bed || bath);
+    $("time").textContent = done ? (bed ? "Goodnight" : bath ? "All clean!" : "Done!") : fmt(settings.durMs - e);
+    $("time").setAttribute("font-size", small ? 30 : 50);
+    $("time").setAttribute("y", small ? 205 : 212);
+    $("sub").textContent = done ? (bed ? "SWEET DREAMS" : bath ? (svg.classList.contains("drained") ? "SQUEAKY CLEAN" : "PLUG PULLED") : "ALL EATEN")
+      : running ? (bed ? "OFF TO BED" : bath ? "SPLASHING" : "MUNCHING") : e > 0 ? "PAUSED" : (bed ? "BEDTIME" : bath ? "BATH TIME" : "READY");
     if (running && p >= 1) finish();
   }
   function loop() { draw(); if (running) rafId = requestAnimationFrame(loop); }
@@ -770,11 +851,21 @@
   }
   function reset() {
     running = false; done = false; elapsedBefore = 0; clearTimeout(endTimer); cancelAnimationFrame(rafId);
-    svg.classList.remove("walking", "done", "asleep"); removePartyHat(); stopCelebration(); lockScreen(false); updateButtons(); draw();
+    bathTok++;
+    const hadPj = $("dino").dataset.pj;
+    svg.classList.remove("walking", "done", "asleep", "draining", "drained"); removePartyHat(); stopCelebration();
+    if (hadPj) setDino(settings.kind);
+    lockScreen(false); updateButtons(); draw();
   }
   function finish() {
     running = false; done = true; elapsedBefore = settings.durMs; clearTimeout(endTimer); cancelAnimationFrame(rafId);
     svg.classList.remove("walking");
+    if (settings.bath) {
+      svg.classList.add("draining"); lockScreen(false); updateButtons(); draw(); bathChime();
+      const my = ++bathTok;
+      setTimeout(() => { if (my === bathTok && done) { svg.classList.add("drained"); bathEnding(); draw(); } }, 1700);
+      return;
+    }
     if (settings.bedtime) {
       buildBed(settings.kind); svg.classList.add("asleep");
       lockScreen(false); updateButtons(); draw(); lullaby();
@@ -784,6 +875,16 @@
     lockScreen(false); updateButtons(); draw(); chime(); celebrateRandom();
     try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {}
   }
+  let bathTok = 0, lastBath = "";
+  const BATH_ENDINGS = ["towel", "ducks", "pyjamas", "bubbles"];
+  function runBathEnding(b) {
+    lastBath = b; document.body.dataset.bath = b;
+    if (b === "towel") { buildTowel(settings.kind); svg.classList.add("asleep"); }
+    else if (b === "pyjamas") { pyjamas(); svg.classList.add("done"); }
+    else { svg.classList.add("done"); celebrate(b); }
+  }
+  function bathEnding() { runBathEnding(pick(BATH_ENDINGS.filter(b => b !== lastBath))); }
+  window.__bath = runBathEnding;
   const PARTIES = ["confetti", "balloons", "fireworks", "monkeys", "crabs", "pirates", "ballerinas", "elves"];
   let lastParty = "", celebToken = 0;
   function celebrateRandom() {
@@ -1068,6 +1169,32 @@
       Fl(ell(-.6, -28.8, 1, .6), "rgba(232,93,117,.4)"); Qd(1, -28.2, 2.6, -27, 4.2, -28.4, "#1F2A33", .6);
       ctx.restore();
     };
+    // ---- bath: rubber-duck parade ----
+    const ducks = [];
+    if (style === "ducks") for (let r = 0; r < (reduce ? 2 : 4); r++) {
+      const dir = r % 2 ? -1 : 1, lane = H * (.5 + r * .13), d0 = r * 2600 + Math.random() * 400, sp = 60 + Math.random() * 20;
+      for (let k = 0; k < 5; k++) ducks.push({ dir, lane, delay: d0 + k * 520, speed: sp, s: k === 0 ? 2.4 : 1.5, ph: Math.random() * 6 });
+    }
+    const drawDuck = (x, y, s, dir, t, ph) => {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t / 140 + ph) * .14); ctx.scale(s * dir, s);
+      Fl(tri([-10, -2, -15, -9, -7, -5]), "#F6C445");
+      Fl(ell(0, -4, 10.5, 6.5), "#F6C445"); Fl(ell(-1.5, -4.6, 5.2, 3.2, -.2), "#E9B23A");
+      Fl(ell(6, -12, 5.4, 5.2), "#F6C445"); Fl(ell(11.4, -11.2, 3.4, 1.8), "#F28C38");
+      Fl(ell(7.4, -13.4, 1.1, 1.1), "#1F2A33"); Fl(ell(4.4, -10, 1.4, .9), "rgba(232,93,117,.35)");
+      Ln([-3, 2, -4, 4.5], "#F28C38", 1.6); Ln([3, 2, 4, 4.5], "#F28C38", 1.6);
+      ctx.restore();
+    };
+    // ---- bath: bubbles drifting up and down, some popping ----
+    const bubbles = [], pops = [];
+    const nextBubble = { t: 0 };
+    const drawBubble = (x, y, r) => {
+      ctx.fillStyle = "rgba(255,255,255,.28)"; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+      ctx.lineWidth = Math.max(1.4, r * .07); ctx.strokeStyle = "rgba(90,175,215,.75)"; ctx.stroke();
+      ctx.lineWidth = Math.max(1.2, r * .08);
+      ctx.strokeStyle = "rgba(242,155,176,.7)"; ctx.beginPath(); ctx.arc(x, y, r * .82, .3, 1.3); ctx.stroke();
+      ctx.strokeStyle = "rgba(142,108,224,.5)"; ctx.beginPath(); ctx.arc(x, y, r * .82, 1.5, 2.2); ctx.stroke();
+      Fl(ell(x - r * .38, y - r * .4, r * .22, r * .14, -.7), "rgba(255,255,255,.95)");
+    };
     const t0 = performance.now(); let last = t0;
     (function step(now) {
       if (my !== celebToken) return;
@@ -1145,6 +1272,35 @@
         const squash = u < .08 || u > .92 ? .9 : 1;
         ctx.globalAlpha = fade; drawElf(x, y, e.dir, e, squash);
       }
+      for (const d of ducks) {
+        if (t < d.delay) { alive++; continue; }
+        const x = d.dir > 0 ? -40 + d.speed * (t - d.delay) / 1000 : W + 40 - d.speed * (t - d.delay) / 1000;
+        if (x < -60 || x > W + 60) continue; alive++;
+        ctx.globalAlpha = fade; drawDuck(x, d.lane - Math.abs(Math.sin(t / 160 + d.ph)) * 3, d.s, d.dir, t, d.ph);
+      }
+      if (style === "bubbles") {
+        alive++;
+        if (t > nextBubble.t && t < END - 2500) {
+          nextBubble.t = t + (reduce ? 500 : 170);
+          const up = Math.random() < .6, r = 10 + Math.random() * 26;
+          bubbles.push({ x: Math.random() * W, y: up ? H + r : -r, vy: (up ? -1 : 1) * (40 + Math.random() * 50), r, ph: Math.random() * 6,
+            popAt: Math.random() < .45 ? 1200 + Math.random() * 3500 : 1e9, born: t });
+        }
+        for (const b of bubbles) {
+          if (b.gone) continue;
+          const age = t - b.born;
+          if (age > b.popAt) { b.gone = true; pops.push({ x: b.x, y: b.y, r: b.r, born: t }); continue; }
+          b.y += b.vy * dt / 60; b.x += Math.sin(t / 600 + b.ph) * .5 * dt;
+          if (b.y < -b.r - 10 || b.y > H + b.r + 10) { b.gone = true; continue; }
+          ctx.globalAlpha = fade; drawBubble(b.x, b.y, b.r);
+        }
+        for (const p of pops) {
+          const age = t - p.born; if (age > 350) continue;
+          const k = age / 350; ctx.globalAlpha = fade * (1 - k);
+          ctx.strokeStyle = "rgba(90,175,215,.8)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (1 + k * .5), 0, 7); ctx.stroke();
+          for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; Ln([p.x + Math.cos(a) * p.r * (1 + k), p.y + Math.sin(a) * p.r * (1 + k), p.x + Math.cos(a) * p.r * (1.25 + k * 1.2), p.y + Math.sin(a) * p.r * (1.25 + k * 1.2)], "rgba(90,175,215,.8)", 1.6); }
+        }
+      }
       for (const c of crabs) {
         if (t < c.delay) { alive++; continue; }
         const tt = (t - c.delay) / 1000, y = H + 70 - c.speed * tt;
@@ -1191,6 +1347,17 @@
       if (alive && t < END) requestAnimationFrame(step); else if (my === celebToken) { ctx.clearRect(0, 0, W, H); cv.style.display = "none"; }
     })(t0);
   }
+  function bathChime() {
+    if (!settings.sound || !audioCtx) return;
+    const t0 = audioCtx.currentTime;
+    for (let i = 0; i < 6; i++) {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = t0 + i * .16 + Math.random() * .04;
+      o.type = "sine"; o.frequency.setValueAtTime(260 + Math.random() * 120, t); o.frequency.exponentialRampToValueAtTime(900 + Math.random() * 400, t + .12);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.35, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + .18);
+      o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t + .2);
+    }
+    setTimeout(chime, 1100);
+  }
   function lullaby() {
     if (!settings.sound || !audioCtx) return;
     const t0 = audioCtx.currentTime;
@@ -1220,7 +1387,7 @@
     document.body.classList.toggle("isRunning", running);
   }
   function setDuration(ms) {
-    settings.durMs = Math.max(1000, ms); save(); reset(); renderPresets();
+    settings.durMs = Math.max(1000, ms); settings.durByMode[modeOf()] = settings.durMs; save(); reset(); renderPresets();
   }
 
   /* ---------- UI ---------- */
@@ -1254,7 +1421,7 @@
       inp.onchange = () => { settings[key] = inp.value; save(); applyColours(); };
       pk.appendChild(inp); box.appendChild(pk);
     };
-    make("bgSw", settings.bedtime ? NIGHT_SWATCHES : BG_SWATCHES, settings.bedtime ? "bgNight" : "bg");
+    make("bgSw", settings.bath ? BATH_SWATCHES : settings.bedtime ? NIGHT_SWATCHES : BG_SWATCHES, settings.bath ? "bgBath" : settings.bedtime ? "bgNight" : "bg");
     make("dinoSw", DINO_SWATCHES, "dino");
   }
 
@@ -1308,16 +1475,24 @@
   $("sound").onchange = e => { settings.sound = e.target.checked; save(); };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { draw(); if (running) lockScreen(true); } });
 
-  function setMode(bed) {
-    settings.bedtime = bed; save();
-    document.documentElement.classList.toggle("bedtime", bed);
-    $("dayBtn").classList.toggle("on", !bed); $("bedBtn").classList.toggle("on", bed);
-    setDino(settings.kind); applyColours(); reset();
+  function showMode() {
+    const m = modeOf(), h = document.documentElement.classList;
+    h.toggle("bedtime", m === "bed"); h.toggle("bath", m === "bath");
+    $("dayBtn").classList.toggle("on", m === "day"); $("bathBtn").classList.toggle("on", m === "bath"); $("bedBtn").classList.toggle("on", m === "bed");
   }
-  $("dayBtn").onclick = () => setMode(false);
-  $("bedBtn").onclick = () => setMode(true);
-  document.documentElement.classList.toggle("bedtime", !!settings.bedtime);
-  $("dayBtn").classList.toggle("on", !settings.bedtime); $("bedBtn").classList.toggle("on", !!settings.bedtime);
+  function setMode(m) {
+    if (!settings.durByMode) settings.durByMode = {};
+    settings.durByMode[modeOf()] = settings.durMs;
+    settings.bedtime = m === "bed"; settings.bath = m === "bath";
+    settings.durMs = settings.durByMode[m] || (m === "bath" ? 10 * 60000 : settings.durMs);
+    save(); showMode();
+    setDino(settings.kind); applyColours(); reset(); renderPresets();
+  }
+  $("dayBtn").onclick = () => setMode("day");
+  $("bathBtn").onclick = () => setMode("bath");
+  $("bedBtn").onclick = () => setMode("bed");
+  if (!settings.durByMode) settings.durByMode = {};
+  showMode();
   setDino(settings.kind); applyColours(); renderPresets(); draw(); updateButtons();
 })();
 </script>
