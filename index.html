@@ -44,7 +44,7 @@
   .head{transform-box:fill-box; transform-origin:0% 40%}
   .walking .head{animation:munch .45s ease-in-out infinite alternate}
   @keyframes munch{from{transform:rotate(-4deg)} to{transform:rotate(12deg)}}
-  .done #dinoBob{animation:hop .5s ease-in-out infinite alternate}
+  .done #dinoBob,.done .destHop{animation:hop .5s ease-in-out infinite alternate}
   @keyframes hop{from{transform:translateY(0)} to{transform:translateY(-10px)}}
   .tail{transform-box:fill-box; transform-origin:100% 50%}
   .walking .tail, .done .tail{animation:wag .5s ease-in-out infinite alternate}
@@ -176,7 +176,7 @@
     .dreamSwing,.scuttle,.floaty{animation:none}
     .partyHat{animation:none}
     .bedtime #sky circle,.walking .capInner,.zz,.dream,.breathe{animation:none} .zz{opacity:.8}
-    .walking .legA,.walking .legB,.walking #dinoBob,.walking .head,.walking .tail,.done #dinoBob,.done .tail{animation:none}
+    .walking .legA,.walking .legB,.walking #dinoBob,.walking .head,.walking .tail,.done #dinoBob,.done .destHop,.done .tail{animation:none}
   }
 </style>
 </head>
@@ -1260,7 +1260,7 @@
     const g = $("pathDest"); g.innerHTML = ""; if (!pathEl) return;
     const end = pathEl.getPointAtLength(pathLen), before = pathEl.getPointAtLength(pathLen - 6), dir = end.x >= before.x ? 1 : -1;
     const x = end.x + dir * 46, y = end.y + 14;
-    const holder = el("g", { transform: `translate(${x} ${y}) scale(${PATH_SCALE})` }, g);
+    const holder = el("g", { class: "destHop" }, el("g", { transform: `translate(${x} ${y}) scale(${PATH_SCALE})` }, g));
     pathDestAt = { x, y };
     if (settings.bedtime) {
       if (!nextSpot) nextSpot = pick(Object.keys(SPOTS).filter(k => k !== lastSpot));
