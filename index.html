@@ -1251,8 +1251,13 @@
       if (water) { // carry the wobbly banks out to the screen edge instead of a straight line
         const ty = rows[i][0][1] + mt + 4, by = rows[i + 1][rows[i + 1].length - 1][1] - mb - 4, ext = [];
         for (let x = topRow[0][0] - pk.dir * 6; pk.dir > 0 ? x > edge : x < edge; x -= pk.dir * 6) ext.push(x);
-        topRow = ext.reverse().map(x => [x, ty + wob(x, i)]).concat(topRow);
-        botRow = botRow.concat(ext.slice().reverse().map(x => [x, by - wob(x, i + 2.3)]));
+        // where a road bend sits beside the river mouth, let the water fill the corner and hug the bend
+        const road = []; for (let L = 0; L <= pathLen; L += 5) road.push(pathEl.getPointAtLength(L));
+        const clear = (x, y) => road.every(p => (p.x - x) ** 2 + (p.y - y) ** 2 > 46 * 46);
+        const reachY = (x, y, step, max) => { let d = 0; while (d < max && clear(x, y + step * (d + 3))) d += 3; return d; };
+        const gapH = rows[i + 1][0][1] - rows[i][0][1], fillTop = i > 0, fillBot = i + 2 < rows.length;
+        topRow = ext.reverse().map(x => [x, ty + wob(x, i) - (fillTop ? reachY(x, ty, -1, gapH * .5) : 0)]).concat(topRow);
+        botRow = botRow.concat(ext.slice().reverse().map(x => [x, by - wob(x, i + 2.3) + (fillBot ? reachY(x, by, 1, gapH * .5) : 0)]));
       }
       const a = topRow[topRow.length - 1], b = botRow[0], cx = pk.xa + pk.dir * 2 * Math.max(0, pk.reach - 12);
       const t0 = topRow[0], bN = botRow[botRow.length - 1];
