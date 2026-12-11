@@ -1390,9 +1390,9 @@
   function buildPathFood() {
     if (!pathEl) return;
     const g = $("pathFood"); g.innerHTML = ""; pathFood = [];
-    const shapes = settings.bedtime ? starShapes : pathPlantShapes, n = 16;
+    const shapes = settings.bedtime ? starShapes : pathPlantShapes, n = 17;   // evenly spaced, the last one a little before the finish
     for (let i = 0; i < n; i++) {
-      const L = pathLen * (i + 1) / (n + 2), pt = pathEl.getPointAtLength(L);
+      const L = pathLen * (i + 1) / (n + 1), pt = pathEl.getPointAtLength(L);
       const pg = el("g", { class: "plant" }, el("g", { transform: `translate(${pt.x} ${pt.y + 8}) scale(.8)` }, g));
       shapes[i % shapes.length](pg);
       pathFood.push({ L, g: pg });
