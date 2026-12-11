@@ -539,6 +539,37 @@
   })();
 
   /* ---------- plants ---------- */
+  // Path mode (any walker): soft-coloured flowers mixed with little round bushes, no trees.
+  const pathFlower = (petal, mid) => g => {
+    el("rect", { x: -1.3, y: -18, width: 2.6, height: 18, rx: 1.3, fill: "#4FAE57" }, g);
+    el("ellipse", { cx: -4.5, cy: -7, rx: 5.5, ry: 2.6, fill: "#6BBF59", transform: "rotate(-25 -4.5 -7)" }, g);
+    el("ellipse", { cx: 4.5, cy: -11, rx: 5, ry: 2.4, fill: "#6BBF59", transform: "rotate(25 4.5 -11)" }, g);
+    for (let k = 0; k < 5; k++) {
+      const a = (k * 72 - 90) * Math.PI / 180;
+      el("circle", { cx: Math.cos(a) * 4.6, cy: -21 + Math.sin(a) * 4.6, r: 3.5, fill: petal }, g);
+    }
+    el("circle", { cx: 0, cy: -21, r: 2.6, fill: mid }, g);
+  };
+  const stemLeaves = g => {
+    el("rect", { x: -1.3, y: -18, width: 2.6, height: 18, rx: 1.3, fill: "#4FAE57" }, g);
+    el("ellipse", { cx: -4.5, cy: -7, rx: 5.5, ry: 2.6, fill: "#6BBF59", transform: "rotate(-25 -4.5 -7)" }, g);
+  };
+  const pathTulip = col => g => {
+    stemLeaves(g);
+    el("path", { d: "M-6 -26 L-6 -20 Q-6 -15 0 -15 Q6 -15 6 -20 L6 -26 L3 -22.5 L0 -27 L-3 -22.5 Z", fill: col }, g);
+  };
+  const pathDaisy = (petal, mid) => g => {
+    stemLeaves(g);
+    for (let k = 0; k < 10; k++) {
+      const a = k * 36;
+      el("ellipse", { cx: 0, cy: -26, rx: 1.8, ry: 4.4, fill: petal, transform: `rotate(${a} 0 -21)` }, g);
+    }
+    el("circle", { cx: 0, cy: -21, r: 2.8, fill: mid }, g);
+  };
+  const pathPlantShapes = [
+    pathFlower("#F7A8C4", "#F6C445"), pathTulip("#F58FA8"), pathFlower("#C9B6F2", "#F6C445"), pathDaisy("#FFFFFF", "#F6C445"),
+    pathFlower("#FFE08A", "#F28C38"), pathTulip("#C9B6F2"), pathFlower("#FFC4A3", "#F28C38"), pathDaisy("#FFE08A", "#F28C38")
+  ];
   const plantShapes = [
     g => { // fern
       el("rect", { x: -1.6, y: -26, width: 3.2, height: 26, rx: 1.6, fill: "#3E9B4F" }, g);
@@ -1198,7 +1229,7 @@
   ];
   const LANDMARKS_NIGHT = [
     g => el("path", { d: "M3 -32 A13 13 0 1 0 10 -8 A10.5 10.5 0 1 1 3 -32 Z", fill: "#FFE9A8", opacity: .9 }, g),
-    g => { el("path", { d: "M-22 0 Q0 -4 22 1", stroke: "#6B4E36", "stroke-width": 3.2, fill: "none", "stroke-linecap": "round" }, g);
+    (g, branch = true) => { if (branch) el("path", { d: "M-22 0 Q0 -4 22 1", stroke: "#6B4E36", "stroke-width": 3.2, fill: "none", "stroke-linecap": "round" }, g);
            el("path", { d: "M-9 -24 L-7 -33 L-2 -26 Z M9 -24 L7 -33 L2 -26 Z", fill: "#8A6A50" }, g);
            el("ellipse", { cx: 0, cy: -14, rx: 11, ry: 13, fill: "#8A6A50" }, g);
            el("ellipse", { cx: 0, cy: -9, rx: 6.5, ry: 7, fill: "#C9A887" }, g);
@@ -1209,12 +1240,25 @@
   // Water and small cliffs fill the spaces between the rows, so the road has a reason to wind around them.
   function buildTerrain(g, W, night, rows, pockets, rnd) {
     const shapes = [], spots = [];
+    let capN = 0;
     const P = ([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`;
     pockets.forEach((pk, i) => {
-      const water = i % 2 === 0, mt = 34, mb = water ? 34 : 44, edge = pk.dir > 0 ? -40 : W + 40;
+      const water = i % 2 === 0, mt = 34, mb = water ? 34 : 52, edge = pk.dir > 0 ? -40 : W + 40;
       // water runs off the screen edge like a river; cliffs stop short with a rounded end
       const lim = water ? null : (pk.dir > 0 ? 30 + W * .12 : W - 30 - W * .12), keep = ([x]) => lim === null || (pk.dir > 0 ? x >= lim : x <= lim);
-      const topRow = rows[i].map(([x, y]) => [x, y + mt]).filter(keep), botRow = rows[i + 1].map(([x, y]) => [x, y - mb]).filter(keep);
+      const wob = (x, ph) => water ? 6 * Math.sin(x / 43 + ph) + 3.5 * Math.sin(x / 17 + ph * 2) : 0;
+      let topRow = rows[i].map(([x, y]) => [x, y + mt + 12 * !!water + wob(x, i)]).filter(keep), botRow = rows[i + 1].map(([x, y]) => [x, y - mb - 12 * !!water - wob(x, i + 2.3)]).filter(keep);
+      if (water) { // carry the wobbly banks out to the screen edge instead of a straight line
+        const ty = rows[i][0][1] + mt + 12, by = rows[i + 1][rows[i + 1].length - 1][1] - mb - 12, ext = [];
+        for (let x = topRow[0][0] - pk.dir * 6; pk.dir > 0 ? x > edge : x < edge; x -= pk.dir * 6) ext.push(x);
+        // where a road bend sits beside the river mouth, let the water fill the corner and hug the bend
+        const road = []; for (let L = 0; L <= pathLen; L += 5) road.push(pathEl.getPointAtLength(L));
+        const clear = (x, y) => road.every(p => (p.x - x) ** 2 + (p.y - y) ** 2 > 56 * 56);
+        const reachY = (x, y, step, max) => { let d = 0; while (d < max && clear(x, y + step * (d + 3))) d += 3; return d; };
+        const gapH = rows[i + 1][0][1] - rows[i][0][1], fillTop = i > 0, fillBot = i + 2 < rows.length;
+        topRow = ext.reverse().map(x => [x, ty + wob(x, i) - (fillTop ? reachY(x, ty, -1, gapH * .5) : 0)]).concat(topRow);
+        botRow = botRow.concat(ext.slice().reverse().map(x => [x, by - wob(x, i + 2.3) + (fillBot ? reachY(x, by, 1, gapH * .5) : 0)]));
+      }
       const a = topRow[topRow.length - 1], b = botRow[0], cx = pk.xa + pk.dir * 2 * Math.max(0, pk.reach - 12);
       const t0 = topRow[0], bN = botRow[botRow.length - 1];
       let d = (water ? `M${P([edge, t0[1]])} L` : "M") + topRow.map(P).join(" L");
@@ -1226,9 +1270,17 @@
         hit = el("path", { d, fill: night ? "#284270" : "#5DB4DD" }, g);
         el("path", { d, fill: "none", stroke: night ? "#33558A" : "#8ACDEA", "stroke-width": 3, "stroke-linejoin": "round" }, g);
       } else {
-        el("path", { d, fill: night ? "#262640" : "#A3865F", transform: "translate(0 10)" }, g);
-        hit = el("path", { d, fill: night ? "#3B3B5E" : "#D2BE96" }, g);
-        el("path", { d, fill: "none", stroke: night ? "#47476C" : "#E3D4B2", "stroke-width": 3, "stroke-linejoin": "round" }, g);
+        // layered rock face (mesa strata), darkest at the bottom
+        (night ? ["#1D1D33", "#25253F", "#2D2D4A"] : ["#8E6B4A", "#A98159", "#C29A6C"]).forEach((c, k) => el("path", { d, fill: c, transform: `translate(0 ${18 - k * 6})` }, g));
+        botRow.forEach(([x, y], k) => { if (k % 7 === 3) el("path", { d: `M${x.toFixed(1)} ${(y + 4).toFixed(1)} l${(k % 2 ? 1 : -1)} 12`, stroke: night ? "#16162A" : "#7E5D3F", "stroke-width": 1.4, "stroke-linecap": "round", opacity: .55 }, g); });
+        hit = el("path", { d, fill: night ? "#3B3B5E" : "#D9BF93" }, g);
+        // soft lighter and darker patches on the flat top, kept inside its edge
+        const cid = "mesaClip" + i, cp = el("clipPath", { id: cid }, g); el("path", { d }, cp);
+        const pg = el("g", { "clip-path": `url(#${cid})` }, g), tb = hit.getBBox();
+        for (let k = 0; k < Math.max(3, Math.round(tb.width / 90)); k++)
+          el("ellipse", { cx: (tb.x + rnd() * tb.width).toFixed(1), cy: (tb.y + rnd() * tb.height).toFixed(1), rx: (24 + rnd() * 40).toFixed(1), ry: (8 + rnd() * 10).toFixed(1),
+            fill: k % 2 ? (night ? "#45456A" : "#E6D1AA") : (night ? "#34345A" : "#CCAE80"), opacity: .7 }, pg);
+        el("path", { d, fill: "none", stroke: night ? "#4A4A70" : "#EEDDBC", "stroke-width": 3, "stroke-linejoin": "round" }, g);
       }
       shapes.push(hit);
       // inside points, with how much room each has
@@ -1242,17 +1294,33 @@
       const take = (minR, gap) => { const c = cand.find(c => c.r >= minR && used.every(u => (u.x - c.x) ** 2 + (u.y - c.y) ** 2 > gap * gap)); if (c) used.push(c); return c; };
       const big = take(18, 0);
       if (big) spots.push({ water, x: big.x, y: big.y });
-      const n = Math.max(2, Math.round(bb.width / 140));
-      for (let k = 0; k < n; k++) {
-        const c = cand.length && cand[Math.floor(rnd() * cand.length)];
-        if (!c || used.some(u => (u.x - c.x) ** 2 + (u.y - c.y) ** 2 < 50 * 50)) continue;
+      if (big && !water) used.push({ x: big.x, y: big.y - 25 }, { x: big.x, y: big.y - 50 });   // keep the cactus (and owl) clear
+      const n = water ? Math.max(2, Math.round(bb.width / 140)) : Math.max(9, Math.round(bb.width / 55));
+      const x0 = Math.max(bb.x, 8), cw = (Math.min(bb.x + bb.width, W - 8) - x0) / n;
+      for (let k = 0, tries = 0; k < n && tries < n * 8; tries++) {
+        // cliffs: one item per slice across the mesa so they spread out; water: anywhere
+        const col = water ? cand : cand.filter(c => c.x >= x0 + cw * (tries % n) && c.x < x0 + cw * (tries % n + 1));
+        const c = col.length && col[Math.floor(rnd() * col.length)];
+        if (!c || used.some(u => (u.x - c.x) ** 2 + (u.y - c.y) ** 2 < (water ? 50 : 30) ** 2)) continue;
+        k++;
         used.push(c);
         const tg = el("g", { transform: `translate(${c.x.toFixed(1)} ${c.y.toFixed(1)})` }, g);
         if (water) {
           if (!night && k % 2) { el("path", { d: "M0 0 m-7 0 a7 4.5 0 1 0 7 -4.5 L0 0 Z", fill: "#6BBF59" }, tg); }
           else el("path", { d: "M-9 0 Q-4.5 -3 0 0 Q4.5 3 9 0", stroke: night ? "rgba(255,243,214,.3)" : "rgba(255,255,255,.85)", "stroke-width": 1.8, fill: "none", "stroke-linecap": "round" }, tg);
         } else {
-          if (k % 2) el("path", { d: "M-6 -2 L-1 1 L3 -1 L7 2", stroke: night ? "#2C2C48" : "#B39C74", "stroke-width": 1.6, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, tg);
+          const kind = [1, 3, 2, 3, 0, 3][k % 6];
+          if (kind === 1) el("path", { d: "M-6 -2 L-1 1 L3 -1 L7 2", stroke: night ? "#2C2C48" : "#B08F66", "stroke-width": 1.6, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, tg);
+          else if (kind === 2) { el("ellipse", { cx: -3, cy: 0, rx: 5.5, ry: 3.6, fill: night ? "#2A2A44" : "#A7876A" }, tg); el("ellipse", { cx: 4, cy: 1, rx: 3.4, ry: 2.5, fill: night ? "#24243C" : "#957659" }, tg); el("ellipse", { cx: -4.5, cy: -1.2, rx: 2, ry: 1, fill: "#fff", opacity: .25 }, tg); }
+          else if (kind === 3) { // little mushrooms with different caps, sometimes in pairs
+            const caps = [["#E8604C", "#fff"], ["#B9875A", "#E9D2B4"], ["#F2B544", "#fff"], ["#B79BE0", "#fff"], ["#F28C38", "#FFE3C4"]];
+            const one = (x, sc, [cap, dot]) => { const m = el("g", { transform: `translate(${x * 1.25} 0) scale(${sc * 1.25})`, opacity: night ? .55 : 1 }, tg);
+              el("path", { d: "M-1.6 0 L-1.3 -5 L1.3 -5 L1.6 0 Z", fill: "#FFF3DF" }, m);
+              el("path", { d: "M-5.5 -4.5 Q-5.2 -10.5 0 -10.8 Q5.2 -10.5 5.5 -4.5 Z", fill: cap }, m);
+              el("circle", { cx: -2.2, cy: -7.6, r: 1, fill: dot }, m); el("circle", { cx: 1.8, cy: -8.6, r: .85, fill: dot }, m); };
+            const c1 = caps[capN++ % caps.length];
+            one(0, 1, c1); if (rnd() < .5) one(6.5, .7, rnd() < .5 ? c1 : caps[capN++ % caps.length]);
+          }
           else el("path", { d: "M-5 0 Q-6 -6 -9 -9 M0 0 Q0 -8 1 -12 M5 0 Q6 -5 9 -8", stroke: night ? "#56706A" : "#7DBE72", "stroke-width": 2, fill: "none", "stroke-linecap": "round" }, tg);
         }
       }
@@ -1282,7 +1350,19 @@
       if (sp.water) {
         if (night) el("path", { d: "M2 -10 A6 6 0 1 0 5 1 A4.8 4.8 0 1 1 2 -10 Z", fill: "#FFE9A8", opacity: .55 }, lg);
         else { el("path", { d: "M-8 0 Q-4 -3 0 0 Q4 3 8 0", stroke: "#fff", "stroke-width": 2, fill: "none", "stroke-linecap": "round" }, lg); el("path", { d: "M12 -1 a6 4 0 1 0 6 -4 L12 -1 Z", fill: "#6BBF59" }, lg); }
-      } else (night ? LANDMARKS_NIGHT[1] : LANDMARKS_DAY[1])(lg);
+      } else { // big cactus; by day it has a pink flower, at bedtime the sleepy owl perches on top
+        const cc = night ? "#46685A" : "#5FA85A", rib = night ? "#3A5A4D" : "#4E9449";
+        el("path", { d: "M-4 -12 L-11 -12 Q-14 -12 -14 -16 L-14 -24", stroke: cc, "stroke-width": 6, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, lg);
+        el("path", { d: "M4 -17 L10 -17 Q13 -17 13 -21 L13 -28", stroke: cc, "stroke-width": 6, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, lg);
+        el("rect", { x: -5.5, y: -36, width: 11, height: 36, rx: 5.5, fill: cc }, lg);
+        el("path", { d: "M-2 -32 L-2 -3 M2 -32 L2 -3", stroke: rib, "stroke-width": 1.2, "stroke-linecap": "round" }, lg);
+        [[-4, -25], [4, -14], [-4, -8], [3, -29]].forEach(([x, y]) => el("path", { d: `M${x} ${y} l${x < 0 ? -2 : 2} -1`, stroke: night ? "#8FA89A" : "#E9F1D8", "stroke-width": .9, "stroke-linecap": "round" }, lg));
+        if (night) LANDMARKS_NIGHT[1](el("g", { transform: "translate(0 -34) scale(.9)" }, lg), false);
+        else {
+          for (let k = 0; k < 5; k++) { const a = (k * 72 - 90) * Math.PI / 180; el("circle", { cx: Math.cos(a) * 2.6, cy: -37 + Math.sin(a) * 2.6, r: 2.2, fill: "#F58FA8" }, lg); }
+          el("circle", { cx: 0, cy: -37, r: 1.5, fill: "#F6C445" }, lg);
+        }
+      }
     });
     const area = W * H / 1e5;
     if (night) {
@@ -1310,9 +1390,9 @@
   function buildPathFood() {
     if (!pathEl) return;
     const g = $("pathFood"); g.innerHTML = ""; pathFood = [];
-    const shapes = settings.bedtime ? starShapes : plantShapes, n = 16;
+    const shapes = settings.bedtime ? starShapes : pathPlantShapes, n = 17;   // evenly spaced, the last one a little before the finish
     for (let i = 0; i < n; i++) {
-      const L = pathLen * (i + 1) / (n + 2), pt = pathEl.getPointAtLength(L);
+      const L = pathLen * (i + 1) / (n + 1), pt = pathEl.getPointAtLength(L);
       const pg = el("g", { class: "plant" }, el("g", { transform: `translate(${pt.x} ${pt.y + 8}) scale(.8)` }, g));
       shapes[i % shapes.length](pg);
       pathFood.push({ L, g: pg });
