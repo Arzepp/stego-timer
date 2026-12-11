@@ -116,6 +116,7 @@
   .dinos{display:grid; grid-template-columns:repeat(4,1fr); gap:8px}
   .dbtn{display:flex; flex-direction:column; align-items:center; gap:2px; padding:8px 4px 6px; border-radius:16px; background:rgba(255,255,255,.8); font-size:.72rem}
   .dbtn svg{width:100%; height:44px}
+  .dbtn img{height:44px; max-width:100%; object-fit:contain}
   .dbtn.on{box-shadow:0 0 0 3px #1F2A33}
   .toggle{display:flex; align-items:center; gap:10px; font-weight:800}
   .toggle input{width:22px; height:22px; accent-color:var(--dino-dark)}
@@ -162,6 +163,12 @@
   @keyframes drainSpin{from{transform:rotate(0) scale(1)} to{transform:rotate(-360deg) scale(.9)}}
   .twinkle{transform-box:fill-box; transform-origin:50% 50%; animation:twinkleS 1.2s ease-in-out infinite alternate}
   @keyframes twinkleS{from{transform:scale(.6); opacity:.5} to{transform:scale(1.1); opacity:1}}
+  /* winding path */
+  #pathSvg{display:none; position:absolute; inset:0; width:100%; height:100%; z-index:1}
+  .pathMode #pathSvg{display:block}
+  .pathMode #stage{display:none}
+  .pathMode .row.main{position:absolute; left:0; right:0; bottom:max(26px, env(safe-area-inset-bottom)); margin:0; z-index:5}
+  .hint{font-size:.78rem; opacity:.6; margin-top:2px}
   @media (prefers-reduced-motion: reduce){
     .duckBob,#drainSwirl,.twinkle{animation:none}
     .dreamSwing,.scuttle,.floaty{animation:none}
@@ -173,6 +180,7 @@
 </head>
 <body>
 
+  <svg id="pathSvg" aria-hidden="true"><g id="pathRoad"></g><g id="pathFood"></g><g id="pathDest"></g><g id="pathWalker"></g></svg>
   <div id="stage">
     <svg id="svg" viewBox="-8 -8 416 416" aria-label="Stegosaurus timer">
       <g id="sky"></g>
@@ -213,6 +221,10 @@
   <div id="sheetBack"></div>
   <div id="sheet" aria-hidden="true">
     <div class="sheetHead"><span>Grown-ups</span><button id="closeSheet">Done</button></div>
+    <div class="setting"><div class="label">Track</div>
+      <div class="row left"><button id="trackCircle" class="chip">⭕ Circle</button><button id="trackPath" class="chip">〰️ Winding path</button></div>
+      <div class="hint">The winding path is for Daytime and Bedtime. Bath always uses the tub.</div>
+    </div>
     <div class="row mode">
       <button id="dayBtn" class="chip">☀️ Daytime</button>
       <button id="bathBtn" class="chip">🛁 Bath</button>
@@ -229,7 +241,7 @@
       </div>
     </div>
     <div class="setting">
-      <div class="label">Dinosaur</div>
+      <div class="label">Walker</div>
       <div class="dinos" id="dinoPick"></div>
     </div>
     <div class="setting">
@@ -237,14 +249,14 @@
       <div class="swatches" id="bgSw"></div>
     </div>
     <div class="setting">
-      <div class="label">Dinosaur colour</div>
+      <div class="label">Walker colour</div>
       <div class="swatches" id="dinoSw"></div>
     </div>
     <div class="setting">
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 34</div>
+    <div id="ver">version 35</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -267,7 +279,7 @@
   };
 
   /* ---------- settings ---------- */
-  let settings = { bg: BG_SWATCHES[0], dino: DINO_SWATCHES[0], durMs: 5 * 60000, sound: true, kind: "stego", bedtime: false, bgNight: "#1E2A4A", bath: false, bgBath: "#CDEEF6", durByMode: {} };
+  let settings = { bg: BG_SWATCHES[0], dino: DINO_SWATCHES[0], durMs: 5 * 60000, sound: true, kind: "stego", bedtime: false, bgNight: "#1E2A4A", bath: false, bgBath: "#CDEEF6", durByMode: {}, track: "circle" };
   const BATH_SWATCHES = ["#CDEEF6", "#E3F1FB", "#D8E4FF", "#FBE3EC", "#E4F5DC", "#F7F0D6"];
   const modeOf = () => settings.bath ? "bath" : settings.bedtime ? "bed" : "day";
   try { Object.assign(settings, JSON.parse(localStorage.getItem("stegoTimer") || "{}")); } catch (e) {}
@@ -287,6 +299,213 @@
   function luminance(hex) {
     const c = [1, 3, 5].map(i => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
     return .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
+  }
+  /* ---------- figure walkers: drawn once on canvas, shown as images ---------- */
+  const CINK = "#1F2A33";
+  const cE = (c, x, y, rx, ry, f, rot = 0) => { c.fillStyle = f; c.beginPath(); c.ellipse(x, y, Math.abs(rx), Math.abs(ry), rot, 0, Math.PI * 2); c.fill(); };
+  const cP = (c, d, f) => { c.fillStyle = f; c.fill(new Path2D(d)); };
+  const cL = (c, pts, s, w) => { c.strokeStyle = s; c.lineWidth = w; c.lineCap = "round"; c.lineJoin = "round"; c.beginPath(); c.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]); c.stroke(); };
+  const cQ = (c, d, s, w) => { c.strokeStyle = s; c.lineWidth = w; c.lineCap = "round"; c.lineJoin = "round"; c.stroke(new Path2D(d)); };
+  const cR = (c, x, y, w, h, f) => { c.fillStyle = f; c.fillRect(x, y, w, h); };
+  const capColour = () => { const [h] = hexToHsl(settings.dino); return hsl((h + 180) % 360, 65, 64); };
+  const TAU = Math.PI * 2;
+  // art units: feet at y=0, facing right; k = svg units per art unit when walking
+  const FIGS = {
+    monkey: { name: "Monkey", title: "Monkey Timer", k: 1.75, headX: 12, head: [0, -38, 10], eyes: [[-3.2, -40.5, 1.7], [3.2, -40.5, 1.7]], lid: "#E8C39E",
+      torso: [0, -22, 9, 10], box: [-28, -70, 28, 6],
+      body(c, o) {
+        const B = "#8B5A3C", a = Math.sin(o.ph * TAU), up = o.dance ? -16 : 0;
+        cQ(c, "M-7 -18 C-21 -20 -24 -35 -14 -38", B, 3);
+        cL(c, [-4, -15, -5 + a * 3, -2], B, 5); cL(c, [4, -15, 5 - a * 3, -2], B, 5);
+        cE(c, -6 + a * 3, -1.4, 3.8, 2, B); cE(c, 6 - a * 3, -1.4, 3.8, 2, B);
+        cE(c, 0, -22, 9, 10, B); cE(c, 0, -21, 6, 7, "#E8C39E");
+        cL(c, [-7, -27, -12, -16 + a * 3 + up], B, 4.5); cL(c, [7, -27, 12, -16 - a * 3 + up], B, 4.5);
+        cE(c, -12, -16 + a * 3 + up, 2.6, 2.6, B); cE(c, 12, -16 - a * 3 + up, 2.6, 2.6, B);
+      },
+      headDraw(c) {
+        const B = "#8B5A3C", T = "#E8C39E";
+        [-10, 10].forEach(x => { cE(c, x, -39, 4.5, 4.5, B); cE(c, x, -39, 2.3, 2.3, T); });
+        cE(c, 0, -38, 10, 9.5, B); cE(c, 0, -35, 7.5, 6.5, T); cE(c, -3.5, -41, 3.6, 3.4, T); cE(c, 3.5, -41, 3.6, 3.4, T);
+        cE(c, -1.3, -36, .7, .6, CINK); cE(c, 1.3, -36, .7, .6, CINK); cQ(c, "M-3 -33.5 Q0 -30.5 3 -33.5", CINK, 1.3);
+      } },
+    crab: { name: "Crab", title: "Crab Timer", k: 3, headX: 9, head: [0, -17.5, 5.5], eyes: [[-3, -16.5, 1.9], [3, -16.5, 1.9]], eyeWhite: true,
+      torso: [0, -8, 7.5, 5], box: [-22, -44, 22, 4],
+      body(c, o) {
+        const C = o.col, a = Math.sin(o.ph * TAU), open = (Math.sin(o.ph * TAU * 2) + 1) / 2 * .7 + .05;
+        [0, 1, 2].forEach(i => { const w = (i % 2 ? a : -a) * 1.4; cL(c, [-6, -7 + i * 2, -11, -.5 + w * .6], C, 1.6); cL(c, [6, -7 + i * 2, 11, -.5 - w * .6], C, 1.6); });
+        cL(c, [-6, -10, -10, -17], C, 2); cL(c, [6, -10, 10, -17], C, 2);
+        [-1, 1].forEach(sd => {
+          c.save(); c.translate(sd * 10.5, -18.5); c.fillStyle = C;
+          c.save(); c.rotate(-open / 2 + sd * .12); c.beginPath(); c.ellipse(0, -4, 2.5, 4.4, 0, 0, TAU); c.fill(); c.restore();
+          c.save(); c.rotate(open / 2 + sd * .12); c.beginPath(); c.ellipse(0, -4, 2.1, 4, 0, 0, TAU); c.fill(); c.restore();
+          c.beginPath(); c.ellipse(0, 0, 2.7, 2.5, 0, 0, TAU); c.fill(); c.restore();
+        });
+        cE(c, 0, -8, 7.5, 5, C);
+        cL(c, [-2.5, -12, -3, -16], C, 1.4); cL(c, [2.5, -12, 3, -16], C, 1.4);
+      },
+      headDraw(c) { cQ(c, "M-2 -7 Q0 -5.4 2 -7", CINK, .9); } },
+    pirate: { name: "Pirate", title: "Pirate Timer", k: 1.85, headX: 9, head: [0, -38, 7], eyes: [[2.6, -38.6, .95]], lid: "#D9A07A",
+      torso: [0, -23, 8.5, 9], box: [-24, -68, 24, 6],
+      body(c, o) {
+        const S = "#D9A07A", a = Math.sin(o.ph * TAU), up = o.dance ? -14 : 0;
+        cL(c, [-3, -14, -3 + a * 3, -1.8], "#2B3A55", 4.2); cL(c, [3, -14, 3 - a * 3, -1.8], "#2B3A55", 4.2);
+        cE(c, -2.4 + a * 3, -1.2, 3.6, 1.9, CINK); cE(c, 3.6 - a * 3, -1.2, 3.6, 1.9, CINK);
+        cR(c, -7, -31, 14, 17, o.col); cR(c, -7, -27, 14, 2.2, "#fff"); cR(c, -7, -22, 14, 2.2, "#fff");
+        cR(c, -7, -17.5, 14, 3, "#5A3A22"); cR(c, -1.6, -17.9, 3.2, 3.8, "#F6C445");
+        cL(c, [-7, -29, -11, -19 + a * 3 + up], o.col, 3.6); cL(c, [7, -29, 11, -19 - a * 3 + up], o.col, 3.6);
+        cE(c, -11, -18.6 + a * 3 + up, 2, 2, S); cE(c, 11, -18.6 - a * 3 + up, 2, 2, S);
+        cE(c, 0, -31, 2.6, 1.8, S);
+      },
+      headDraw(c) {
+        const S = "#D9A07A";
+        cE(c, 0, -38, 7, 7, S);
+        c.fillStyle = "#D9483B"; c.beginPath(); c.arc(0, -38.8, 7.3, Math.PI, 0); c.fill();
+        cP(c, "M-6.6 -39.5 L-12 -42.5 L-11 -36.5 Z", "#D9483B");
+        cE(c, -3, -42.4, .8, .8, "#fff"); cE(c, 2.6, -43.4, .8, .8, "#fff"); cE(c, 5, -40.6, .7, .7, "#fff");
+        cL(c, [-6.8, -41.6, 6.8, -36.4], CINK, .7); cE(c, -2.6, -38, 2.1, 2.1, CINK);
+        cQ(c, "M-2.6 -34.4 Q0 -32.4 2.6 -34.4", CINK, 1); cE(c, 6.8, -36.4, 1, 1, "#F6C445");
+      } },
+    ballerina: { name: "Ballerina", title: "Ballerina Timer", k: 1.8, headX: 7, head: [0, -38, 5], eyes: [[-1.6, -37.6, .75], [1.6, -37.6, .75]], lid: "#A86F4C",
+      torso: [0, -27, 5.5, 6.5], box: [-24, -64, 24, 6],
+      body(c, o) {
+        const S = "#A86F4C", T = "#F7D6E0", a = Math.sin(o.ph * TAU), L = a >= 0 ? -1 : 1;
+        cL(c, [1.5 * L, -20, 1.5 * L, -.5], T, 3); cE(c, 1.5 * L, -.8, 1.7, 1.2, "#F4A6C1");
+        cL(c, [-1.5 * L, -20, -7 * L, -13.5, -1 * L, -10.5], T, 3);
+        cE(c, 0, -21, 14, 4, o.col); cE(c, 0, -21.8, 11, 2.6, "rgba(255,255,255,.45)");
+        cP(c, "M-4 -33 L4 -33 L3.5 -21 L-3.5 -21 Z", o.col);
+        if (o.dance) { cQ(c, "M-3.5 -31 Q-11 -46 0 -49.5", S, 2.2); cQ(c, "M3.5 -31 Q11 -46 0 -49.5", S, 2.2); }
+        else { cQ(c, `M-3.5 -31 Q-10 ${-33 + a} -15 ${-29 + a * 1.5}`, S, 2.2); cQ(c, `M3.5 -31 Q10 ${-33 - a} 15 ${-29 - a * 1.5}`, S, 2.2); }
+      },
+      headDraw(c) {
+        const S = "#A86F4C", H = "#3B2A20";
+        cE(c, 0, -38, 4.6, 5, S);
+        c.fillStyle = H; c.beginPath(); c.arc(0, -38.6, 4.9, Math.PI, 0); c.fill(); cE(c, 0, -44.6, 2.5, 2.2, H);
+        cE(c, -2.8, -35.8, 1, .6, "rgba(232,93,117,.45)"); cE(c, 2.8, -35.8, 1, .6, "rgba(232,93,117,.45)");
+        cQ(c, "M-1 -35.4 Q0 -34.5 1 -35.4", CINK, .6);
+      } },
+    elf: { name: "Elf", title: "Elf Timer", k: 1.85, headX: 9, head: [0, -31, 5.6], eyes: [[1, -31, .8], [3.6, -31, .8]], lid: "#F1C7A1",
+      torso: [0, -18, 7.5, 8.5], box: [-24, -62, 26, 6],
+      body(c, o) {
+        const S = "#F1C7A1", a = Math.sin(o.ph * TAU);
+        cE(c, -3 + a * 2.5, -1, 3, 1.6, "#2F7A3D"); cE(c, 3.6 - a * 2.5, -1, 3, 1.6, "#2F7A3D"); cE(c, 6.6 - a * 2.5, -2.4, 1, 1, "#F6C445");
+        cL(c, [-3, -11, -3 + a * 2.5, -1.5], "#fff", 3); cL(c, [3, -11, 3 - a * 2.5, -1.5], "#fff", 3);
+        [-4.5, -8].forEach(yy => { const f = (yy + 11) / 9.5; cL(c, [-4.4 + a * 2.5 * f, yy, -1.6 + a * 2.5 * f, yy], "#E85D75", 1.4); cL(c, [1.6 - a * 2.5 * f, yy, 4.4 - a * 2.5 * f, yy], "#E85D75", 1.4); });
+        cP(c, "M-8 -10 L8 -10 L5 -26 L-5 -26 Z", "#3E9B4F"); cR(c, -8, -11.6, 16, 1.8, "#F6C445");
+        cR(c, -5.6, -19.2, 11.2, 2.4, CINK); cR(c, -1.6, -19.6, 3.2, 3.2, "#F6C445");
+        cR(c, 2, -24.5, 11, 9, o.col); cR(c, 6.6, -24.5, 1.8, 9, "#F6C445"); cR(c, 2, -20.9, 11, 1.8, "#F6C445");
+        cE(c, 5.8, -25.6, 2, 1.2, "#F6C445", -.5); cE(c, 9.2, -25.6, 2, 1.2, "#F6C445", .5);
+        cL(c, [-1, -24, 3, -21], "#3E9B4F", 3); cE(c, 3.2, -21, 1.5, 1.5, S);
+      },
+      headDraw(c, o) {
+        const S = "#F1C7A1";
+        cP(c, "M-5 -32 L-10.5 -35 L-5 -28.5 Z", S); cP(c, "M5 -32 L10.5 -35 L5 -28.5 Z", S);
+        cE(c, 0, -31, 5.6, 5.4, S);
+        if (!o.acc || o.acc === "none") {
+          cP(c, "M-6 -33.5 L6 -33.5 L2 -46 Z", "#3E9B4F"); cP(c, "M1 -44 L3.2 -46.6 L9.5 -42 Z", "#3E9B4F");
+          cE(c, 9.8, -41.6, 1.8, 1.8, "#fff"); cE(c, 0, -33.4, 6.4, 1.5, "#E85D75");
+        }
+        cE(c, 5.2, -29.6, .9, .9, "rgba(0,0,0,.12)"); cE(c, -.6, -28.8, 1, .6, "rgba(232,93,117,.45)");
+        cQ(c, "M1 -28.2 Q2.6 -27 4.2 -28.4", CINK, .6);
+      } },
+    skeleton: { name: "Skeleton", title: "Skeleton Timer", k: 1.8, headX: 8, head: [0, -38.5, 7.2], eyes: [[-2.7, -38.8, 2], [2.7, -38.8, 2]], socket: true, lid: "#F4F1EA",
+      torso: [0, -24, 7, 8], box: [-24, -68, 24, 6],
+      body(c, o) {
+        const BN = "#F4F1EA", OL = "#A9B4BD", a = Math.sin(o.ph * TAU);
+        const bone = (pts, w = 2.4) => { cL(c, pts, OL, w + 1.4); cL(c, pts, BN, w); };
+        const joint = (x, y, r = 1.6) => { cE(c, x, y, r + .7, r + .7, OL); cE(c, x, y, r, r, BN); };
+        bone([-3, -15, -3.5 + a * 3, -7.5, -3 + a * 3.5, -1.6]); bone([3, -15, 3.5 - a * 3, -7.5, 3 - a * 3.5, -1.6]);
+        joint(-3 + a * 3.5 + 1, -1.3, 1.4); joint(3 - a * 3.5 + 1, -1.3, 1.4);
+        cE(c, 0, -15.5, 5.6, 3, OL); cE(c, 0, -15.5, 4.8, 2.3, BN);
+        bone([0, -31.5, 0, -16], 1.8);
+        [-28, -25, -22].forEach(y => { const d = `M-5.5 ${y + 1.6} Q0 ${y - 2.4} 5.5 ${y + 1.6}`; cQ(c, d, OL, 2.8); cQ(c, d, BN, 1.6); });
+        const ly = o.dance ? -41 + a * 5 : -18 + a * 3, ry = o.dance ? -41 - a * 5 : -18 - a * 3;
+        bone([-5, -29, -9, o.dance ? -33 : -24, -11, ly]); bone([5, -29, 9, o.dance ? -33 : -24, 11, ry]);
+        joint(-11, ly, 1.5); joint(11, ry, 1.5);
+      },
+      headDraw(c) {
+        const BN = "#F4F1EA", OL = "#A9B4BD";
+        cE(c, 0, -32.8, 4.9, 2.9, OL); cE(c, 0, -32.8, 4.3, 2.3, BN);
+        cE(c, 0, -38.8, 7.8, 7.4, OL); cE(c, 0, -38.8, 7.2, 6.8, BN);
+        cL(c, [-2.6, -33.4, 2.6, -33.4], OL, .7); [-1.3, 0, 1.3].forEach(x => cL(c, [x, -34.4, x, -32.4], OL, .6));
+        cP(c, "M0 -36.4 L-1.1 -34.7 L1.1 -34.7 Z", "#3B4652");
+      } }
+  };
+  function figEyes(c, F, o) {
+    const lidCol = F.lid || o.col;
+    F.eyes.forEach(([x, y, r]) => {
+      if (F.socket) cE(c, x, y, r, r * 1.15, "#3B4652");
+      else if (F.eyeWhite) { cE(c, x, y, r, r, "#fff"); if (o.eyes !== "closed") cE(c, x, y + .2, r * .48, r * .48, CINK); }
+      else if (o.eyes !== "closed") { cE(c, x, y, r * .85, r, CINK); cE(c, x + r * .3, y - r * .35, r * .3, r * .3, "#fff"); }
+      if (o.eyes === "closed") {
+        if (F.eyeWhite) cE(c, x, y, r * 1.05, r * 1.05, lidCol);
+        cQ(c, `M${x - r * 1.2} ${y} Q${x} ${y + r * 1.2} ${x + r * 1.2} ${y}`, F.socket ? "#fff" : CINK, Math.max(.6, r * .42));
+      } else {
+        if (F.socket) cE(c, x + r * .2, y - r * .1, r * .3, r * .3, "#fff");
+        if (o.eyes === "sleepy") {
+          c.fillStyle = lidCol; c.beginPath(); c.ellipse(x, y, r * 1.25, r * 1.35, 0, Math.PI, 0); c.fill();
+          cL(c, [x - r * 1.15, y, x + r * 1.15, y], CINK, Math.max(.5, r * .34));
+        }
+      }
+    });
+  }
+  function figAcc(c, F, o) {
+    const [hx, hy, hr] = F.head, s = hr / 8, cap = o.capCol || capColour();
+    if (!o.acc || o.acc === "none") return;
+    c.save();
+    if (o.acc === "party") {
+      c.translate(hx - hr * .3, hy - hr * .78); c.rotate(-.3); c.scale(s, s);
+      cP(c, "M-6.5 0 L0 -19 L6.5 0 Z", cap); cP(c, "M-4.2 -6 L-2.3 -11 L2.3 -11 L4.2 -6 Z", "rgba(255,255,255,.55)");
+      cE(c, -2.4, -3, 1.1, 1.1, "#E85D75"); cE(c, 2.4, -4, 1.1, 1.1, "#3FA7D6");
+      cE(c, 0, 0, 7.5, 2, "#F6C445"); cE(c, 0, -20, 2.8, 2.8, "#F6C445");
+    } else if (o.acc === "nightcap") {
+      c.translate(hx + hr * .12, hy - hr * .6); c.rotate(-.1); c.scale(s * 1.05, s * 1.05);
+      cP(c, "M10 0 Q9 -17 -2 -19 Q-15 -19 -22 -5 Q-12 -12 -6 -8 Q-9 -4 -10 0 Z", cap);
+      cP(c, "M-2 -19 Q-9 -18.5 -13 -14 Q-7 -15 -1 -12.5 Z", "rgba(255,255,255,.35)");
+      cR(c, -12, -3.5, 24, 6, "#fff"); cE(c, -22, -5, 4.5, 4.5, "#fff");
+    } else if (o.acc === "shower") {
+      c.translate(hx, hy - hr * .42); c.scale(s, s);
+      cP(c, "M-12 0 Q-12 -15 0 -16 Q12 -15 12 0 Z", cap);
+      [[-6, -8], [0, -12.5], [5, -6], [-1, -4.5], [7, -11]].forEach(([x, y]) => cE(c, x, y, 1.3, 1.3, "rgba(255,255,255,.8)"));
+      for (let i = -12; i <= 12; i += 3) cE(c, i, .6, 2.3, 2.3, cap);
+    } else if (o.acc === "towel") {
+      const [th, ts, tl] = hexToHsl(o.towel), shade = hsl(th, ts, tl - 12);
+      c.translate(hx, hy - hr * .5); c.scale(s, s);
+      cP(c, "M-12 1 Q-13 -14 0 -17 Q13 -15 12 1 Z", o.towel); cE(c, 0, 0, 12.5, 4, o.towel);
+      cQ(c, "M-11 0 Q0 -4.5 11 0", "#fff", 1.8); cQ(c, "M-10 -6 Q0 -14 10 -7 M-7 -11 Q2 -17 9 -12", shade, 1.4);
+      cE(c, 4, -17, 4.6, 3, o.towel, -.44); cE(c, 7.5, -20.5, 2.8, 2, shade, -.44);
+    }
+    c.restore();
+  }
+  function bodyTowel(c, F, o) {
+    const [x, y, rx, ry] = F.torso, [th, ts, tl] = hexToHsl(o.towel), shade = hsl(th, ts, tl - 12);
+    c.save(); c.beginPath(); c.ellipse(x, y, rx * 1.18, ry * 1.08, 0, 0, TAU); c.fillStyle = o.towel; c.fill(); c.clip();
+    [[-.45, .45], [-.15, .25], [.45, .45], [.7, .25]].forEach(([f, w]) => cQ(c, `M${x - rx * 1.3} ${y + ry * f + 1.5} Q${x} ${y + ry * f - 2} ${x + rx * 1.3} ${y + ry * f + 1.5}`, "#fff", rx * w * .5));
+    cR(c, x + rx * .2, y - ry * 1.2, rx * .45, ry * 2.4, shade);
+    c.restore();
+  }
+  function drawFig(c, kind, o, headOnly) {
+    const F = FIGS[kind];
+    if (!headOnly) { F.body(c, o); if (o.acc === "towel") bodyTowel(c, F, o); }
+    F.headDraw(c, o); figEyes(c, F, o); figAcc(c, F, o);
+  }
+  function renderFig(kind, opts = {}, headOnly = false) {
+    const F = FIGS[kind], [hx, hy, hr] = F.head;
+    const box = headOnly ? [hx - hr * 3, hy - hr * 3.6, hx + hr * 3, hy + hr * 2] : F.box;
+    const k = headOnly ? 11 / hr : F.k, px = k * 3;
+    const cv = document.createElement("canvas");
+    cv.width = Math.ceil((box[2] - box[0]) * px); cv.height = Math.ceil((box[3] - box[1]) * px);
+    const c = cv.getContext("2d"); c.setTransform(px, 0, 0, px, -box[0] * px, -box[1] * px);
+    drawFig(c, kind, Object.assign({ ph: 0, col: settings.dino, eyes: "open", acc: "none", capCol: capColour(), towel: "#7FC8E8" }, opts), headOnly);
+    return { url: cv.toDataURL(), box, k };
+  }
+  // place a rendered figure as an svg <image>; (x, y) is where its feet (or head centre) go, s = extra scale
+  function figImage(parent, r, x, y, s = 1, anchor = [0, 0]) {
+    const k = r.k * s;
+    return el("image", { href: r.url, x: x + (r.box[0] - anchor[0]) * k, y: y + (r.box[1] - anchor[1]) * k, width: (r.box[2] - r.box[0]) * k, height: (r.box[3] - r.box[1]) * k }, parent);
+  }
+  function colourChanged() {
+    if (window.__refreshFigButtons) window.__refreshFigButtons();
+    if (fig && !running && !done) setDino(settings.kind);
   }
   function applyColours() {
     const root = document.documentElement.style;
@@ -500,6 +719,7 @@
     return outer;
   }
   function partyHat(kind) {
+    if (FIGS[kind]) { setFigStatic({ acc: "party", eyes: "open" }); return; }
     const d = $("dino"), D = DINOS[kind], head = d.querySelector(".head") || d;
     const [x, y, sc, rot, inHead] = D.party;   // sits behind the eye, tilted back
     const outer = el("g", { class: "partyHatOuter", transform: `translate(${x} ${y}) rotate(${rot}) scale(${sc})` }, inHead ? head : d);
@@ -520,6 +740,11 @@
     for (let i = -12; i <= 12; i += 3) el("circle", { cx: i, cy: .6, r: 2.3, fill: "var(--cap)" }, g);
   }
   function towelUp() {
+    if (fig) {
+      const dh = hexToHsl(settings.dino)[0];
+      const tcs = ["#7FC8E8", "#F6C445", "#F29BB0", "#B9A7F2", "#F28C38"].filter(c => { const x = Math.abs(hexToHsl(c)[0] - dh); return Math.min(x, 360 - x) > 40; });
+      setFigStatic({ acc: "towel", towel: pick(tcs), eyes: "open" }); $("dino").dataset.pj = "1"; return;
+    }
     const d = $("dino"); d.dataset.pj = "1";
     d.querySelectorAll(".showerCap").forEach(n => n.remove());
     const hue = c => hexToHsl(c)[0], dh = hue(settings.dino);
@@ -599,6 +824,7 @@
   }
   // a tucked-in dinosaur; local coords: mattress top at y=-17, head on the right
   function sleeper(parent, kind, C, o = {}) {
+    if (FIGS[kind]) return sleeperFig(parent, kind, o);
     const g = el("g", {}, parent);
     if (o.pillow !== false) el("ellipse", { cx: 48, cy: -20, rx: 15, ry: 6, fill: o.pillow || "#fff" }, g);
     const body = el("g", { class: "breathe" }, g);
@@ -642,6 +868,22 @@
     el("path", { d: "M56 -21.5 Q60.5 -19.5 66 -23", stroke: INK, "stroke-width": 1.4, fill: "none", "stroke-linecap": "round" }, head);
     if (o.cap !== false) nightcap(head, 40, -38, .85, -18, C.cap);
     if (o.zzz !== false) [[66, -46, 9], [73, -58, 12], [82, -72, 15]].forEach(([x, y, f]) => {
+      const t = el("text", { class: "zz", x, y, "font-size": f, "font-weight": 800, fill: "#fff" }, g); t.textContent = "z";
+    });
+    return g;
+  }
+  function sleeperFig(parent, kind, o = {}) {
+    const g = el("g", {}, parent);
+    if (o.pillow !== false) el("ellipse", { cx: 46, cy: -20, rx: 16, ry: 6, fill: o.pillow || "#fff" }, g);
+    const body = el("g", { class: "breathe" }, g);
+    el("path", { d: "M-34 -12 C-34 -30 -16 -38 4 -38 C20 -38 32 -30 34 -16 L34 -12 Z", fill: o.blanket || "#7FA7E8" }, body);
+    if (o.fold !== false) el("path", { d: "M14 -35 C24 -31 32 -24 34 -16 L34 -12 L26 -12 C24 -22 20 -28 10 -33 Z", fill: "#fff", opacity: .5 }, body);
+    if (o.dots !== false) [[-22, -22], [-8, -30], [6, -24], [-16, -15], [14, -30]].forEach(([x, y]) => el("circle", { cx: x, cy: y, r: 2.2, fill: "#fff", opacity: .45 }, body));
+    if (o.leaf) el("path", { d: "M-30 -14 Q0 -32 30 -15", stroke: "#3E9B4F", "stroke-width": 1.8, fill: "none", "stroke-linecap": "round" }, body);
+    if (o.between) o.between(g);
+    const F = FIGS[kind], r = renderFig(kind, { eyes: "closed", acc: o.cap === false ? "none" : "nightcap" }, true);
+    figImage(g, r, 46, -29, 1, [F.head[0], F.head[1]]);
+    if (o.zzz !== false) [[62, -46, 9], [69, -58, 12], [78, -72, 15]].forEach(([x, y, f]) => {
       const t = el("text", { class: "zz", x, y, "font-size": f, "font-weight": 800, fill: "#fff" }, g); t.textContent = "z";
     });
     return g;
@@ -702,7 +944,17 @@
     [-3, 3].forEach(cx => { el("circle", { cx, cy: -8.5, r: 1.9, fill: "#fff" }, g); el("circle", { cx, cy: -8.3, r: .9, fill: INK }, g); });
     el("path", { d: "M-2 1 Q0 2.6 2 1", stroke: INK, "stroke-width": .9, fill: "none", "stroke-linecap": "round" }, g);
   }
+  function dreamFigs(d, kind, opts = {}) {
+    el("ellipse", { cx: -10, cy: -70, rx: 27, ry: 3.2, fill: kind === "pirate" ? "#7CC8E6" : "#E3E8EE" }, d);
+    const r = renderFig(kind, Object.assign({ ph: .25 }, opts)), r2 = renderFig(kind, Object.assign({ ph: .75 }, opts));
+    const h = r.box[3] - r.box[1], s = 30 / (h * r.k);
+    figImage(d, r, -23, -70, s); figImage(d, r2, 4, -71, s * .92);
+  }
   const DREAMS = {
+    pirates(d) { dreamFigs(d, "pirate"); },
+    ballerinas(d) { dreamFigs(d, "ballerina", { dance: true }); },
+    elves(d) { dreamFigs(d, "elf"); },
+    skeletons(d) { dreamFigs(d, "skeleton", { dance: true }); },
     trees(d) {
       el("ellipse", { cx: -10, cy: -70, rx: 27, ry: 3.2, fill: "#CDEBC5" }, d);
       el("rect", { x: -29.5, y: -79, width: 3, height: 9, rx: 1, fill: WOOD }, d);
@@ -746,16 +998,17 @@
     trail.forEach(([x, y, r]) => el("circle", { cx: x, cy: y, r, fill: "#fff" }, parent));
   }
   const SPOTS = {
-    bed(g, kind, C) {
+    bed(g, kind, C, preview) {
       el("rect", { x: -66, y: -9, width: 5, height: 9, rx: 1.5, fill: WOOD2 }, g);
       el("rect", { x: 57, y: -9, width: 5, height: 9, rx: 1.5, fill: WOOD2 }, g);
       el("rect", { x: 60, y: -46, width: 10, height: 46, rx: 4, fill: WOOD }, g);
       el("rect", { x: -66, y: -17, width: 128, height: 9, rx: 3, fill: "#F4F1EA" }, g);
       el("rect", { x: -72, y: -30, width: 10, height: 30, rx: 4, fill: WOOD }, g);
-      sleeper(place(g, 0, -17, 1), kind, C, {});
-      dreamBubble(g, 0, 0, [[29, -58, 4], [36, -49, 2.5]]);
+      if (kind) sleeper(place(g, 0, -17, 1), kind, C, {});
+      else el("ellipse", { cx: 48, cy: -20, rx: 15, ry: 6, fill: "#fff" }, place(g, 0, -17, 1));
+      if (!preview) dreamBubble(g, 0, 0, [[29, -58, 4], [36, -49, 2.5]]);
     },
-    bunk(g, kind, C) {
+    bunk(g, kind, C, preview) {
       const kinds = Object.keys(DINOS), kind2 = kinds[Math.floor(Math.random() * kinds.length)];
       const others = DINO_SWATCHES.filter(c => c.toLowerCase() !== settings.dino.toLowerCase());
       const C2 = dinoColours(others[Math.floor(Math.random() * others.length)]);
@@ -768,10 +1021,11 @@
       el("rect", { x: -66, y: -56, width: 130, height: 6, rx: 2, fill: WOOD2 }, g);
       [-42, -32, -22].forEach(y => el("rect", { x: 70, y, width: 9, height: 2.5, rx: 1, fill: WOOD }, g));
       el("rect", { x: 78, y: -50, width: 3, height: 50, rx: 1.5, fill: WOOD }, g);
-      sleeper(place(g, 0, -64, .72), kind, C, {});
-      dreamBubble(g, 118, 22, [[86, -84, 2.5], [92, -77, 3.5]]);
+      if (kind) sleeper(place(g, 0, -64, .72), kind, C, {});
+      else el("ellipse", { cx: 48, cy: -20, rx: 15, ry: 6, fill: "#fff" }, place(g, 0, -64, .72));
+      if (!preview) dreamBubble(g, 118, 22, [[86, -84, 2.5], [92, -77, 3.5]]);
     },
-    hammock(g, kind, C) {
+    hammock(g, kind, C, preview) {
       [[-90, 1], [90, -1]].forEach(([x]) => {
         el("rect", { x: x - 4, y: -80, width: 8, height: 80, rx: 3, fill: WOOD2 }, g);
         el("circle", { cx: x - 9, cy: -80, r: 10, fill: "#3E9B4F" }, g);
@@ -779,43 +1033,61 @@
         el("circle", { cx: x, cy: -90, r: 13, fill: "#4FAE57" }, g);
       });
       el("path", { d: "M-86 -70 L-62 -36 M86 -70 L58 -36", stroke: "#E8D7B0", "stroke-width": 2, "stroke-linecap": "round" }, g);
-      sleeper(place(g, 0, -24, .8), kind, C, { blanket: C.main, dots: false, fold: false, pillow: false,
-        between: sg => {
-          el("path", { d: "M-78 -32 Q-4 30 72 -32 Q-4 -6 -78 -32 Z", fill: "#F2A541" }, sg);
-          el("path", { d: "M-70 -26 Q-4 20 64 -26", stroke: "#fff", "stroke-width": 3, opacity: .5, fill: "none" }, sg);
-          el("path", { d: "M-60 -20 Q-4 12 54 -20", stroke: "#E85D75", "stroke-width": 2.5, opacity: .55, fill: "none" }, sg);
-        } });
-      dreamBubble(g, 0, 0, [[24, -56, 3], [30, -48, 2]]);
+      const fabric = sg => {
+        el("path", { d: "M-78 -32 Q-4 30 72 -32 Q-4 -6 -78 -32 Z", fill: "#F2A541" }, sg);
+        el("path", { d: "M-70 -26 Q-4 20 64 -26", stroke: "#fff", "stroke-width": 3, opacity: .5, fill: "none" }, sg);
+        el("path", { d: "M-60 -20 Q-4 12 54 -20", stroke: "#E85D75", "stroke-width": 2.5, opacity: .55, fill: "none" }, sg);
+      };
+      if (kind) sleeper(place(g, 0, -24, .8), kind, C, { blanket: FIGS[kind] ? "#7FA7E8" : C.main, dots: false, fold: false, pillow: false, between: fabric });
+      else fabric(place(g, 0, -24, .8));
+      if (!preview) dreamBubble(g, 0, 0, [[24, -56, 3], [30, -48, 2]]);
     },
-    rock(g, kind, C) {
+    rock(g, kind, C, preview) {
       el("path", { d: "M-74 0 C-78 -22 -62 -40 -34 -44 C-8 -48 28 -48 46 -40 C64 -32 70 -14 66 0 Z", fill: "#9AA3AD" }, g);
       el("path", { d: "M20 -46 C40 -44 58 -34 64 -20 C68 -10 66 -4 66 0 L30 0 C40 -14 38 -32 20 -46 Z", fill: "#87909B" }, g);
       el("ellipse", { cx: -44, cy: -28, rx: 10, ry: 4.5, fill: "#B3BBC4", transform: "rotate(-25 -44 -28)" }, g);
       el("ellipse", { cx: -56, cy: -14, rx: 5, ry: 3, fill: "#B3BBC4" }, g);
       el("path", { d: "M-70 0 L-66 -7 L-63 0 M58 0 L61 -8 L64 0 M-30 0 L-28 -5 L-25 0", stroke: "#5DBB63", "stroke-width": 2, fill: "none", "stroke-linecap": "round" }, g);
-      sleeper(place(g, -4, -45, .72), kind, C, { blanket: "#5DBB63", leaf: true, dots: false, fold: false, pillow: "#A8D59A" });
-      dreamBubble(g, 118, 20, [[60, -66, 2.5], [67, -73, 3.5]]);
+      if (kind) sleeper(place(g, -4, -45, .72), kind, C, { blanket: "#5DBB63", leaf: true, dots: false, fold: false, pillow: "#A8D59A" });
+      if (!preview) dreamBubble(g, 118, 20, [[60, -66, 2.5], [67, -73, 3.5]]);
     }
   };
   let lastSpot = "";
   function buildBed(kind) {
     const g = $("bedScene"); g.innerHTML = "";
-    const choices = Object.keys(SPOTS).filter(k => k !== lastSpot);
-    const spot = choices[Math.floor(Math.random() * choices.length)];
-    lastSpot = spot;
+    const spot = nextSpot || pick(Object.keys(SPOTS).filter(k => k !== lastSpot));
+    lastSpot = spot; nextSpot = "";
     SPOTS[spot](g, kind, dinoColours());
     return spot;
   }
 
+  let fig = null;   // current figure walker: { kind, frames, img, last }
+  function figLook() { return { acc: settings.bath ? "shower" : settings.bedtime ? "nightcap" : "none", eyes: settings.bedtime ? "sleepy" : "open" }; }
+  function setFigStatic(opts) {
+    if (!fig) return;
+    const r = renderFig(fig.kind, Object.assign(figLook(), opts));
+    fig.img.setAttribute("href", r.url); fig.static = true;
+  }
   function setDino(kind) {
-    if (!DINOS[kind]) kind = "stego";
+    if (!DINOS[kind] && !FIGS[kind]) kind = "stego";
     settings.kind = kind;
     const d = $("dino"); d.innerHTML = ""; delete d.dataset.pj;
-    DINOS[kind].draw(d);
-    if (settings.bedtime) dressForBed(d, kind);
-    if (settings.bath) showerCap(kind);
-    buildPlants(DINOS[kind].headX);
-    document.title = DINOS[kind].title;
+    if (FIGS[kind]) {
+      const look = figLook(), frames = [];
+      for (let i = 0; i < 8; i++) frames.push(renderFig(kind, Object.assign({ ph: i / 8 }, look)));
+      const img = figImage(d, frames[0], 0, 0);
+      fig = { kind, frames, img, last: 0, static: false };
+      buildPlants(FIGS[kind].headX * FIGS[kind].k);
+      document.title = FIGS[kind].title;
+    } else {
+      fig = null;
+      DINOS[kind].draw(d);
+      if (settings.bedtime) dressForBed(d, kind);
+      if (settings.bath) showerCap(kind);
+      buildPlants(DINOS[kind].headX);
+      document.title = DINOS[kind].title;
+    }
+    if (typeof pathActive === "function" && pathActive()) buildPathFood();
     document.querySelectorAll(".dbtn").forEach(b => b.classList.toggle("on", b.dataset.kind === kind));
   }
   (() => {
@@ -826,14 +1098,88 @@
       const s = el("svg", { viewBox: "-94 -98 166 102" }, b);
       DINOS[k].draw(el("g", {}, s));
       const t = document.createElement("span"); t.textContent = DINOS[k].name; b.appendChild(t);
-      b.onclick = () => { setDino(k); save(); if (!running) draw(); };
+      b.onclick = () => { setDino(k); save(); reset(); };
       box.appendChild(b);
     }
+    for (const k in FIGS) {
+      const b = document.createElement("button");
+      b.className = "dbtn"; b.dataset.kind = k; b.setAttribute("aria-label", FIGS[k].name);
+      const im = document.createElement("img"); im.alt = ""; im.src = renderFig(k, {}).url; b.appendChild(im);
+      const t = document.createElement("span"); t.textContent = FIGS[k].name; b.appendChild(t);
+      b.onclick = () => { setDino(k); save(); reset(); };
+      box.appendChild(b);
+    }
+    window.__refreshFigButtons = () => box.querySelectorAll(".dbtn img").forEach(im => { im.src = renderFig(im.parentNode.dataset.kind, {}).url; });
   })();
+
+  /* ---------- winding path track ---------- */
+  const pathActive = () => settings.track === "path" && !settings.bath;
+  const PATH_SCALE = .55;
+  let pathEl = null, pathLen = 0, pathFood = [], pathFlip = 1, pathDestAt = null;
+  const PARTY_FIG = { monkeys: "monkey", crabs: "crab", pirates: "pirate", ballerinas: "ballerina", elves: "elf", skeletons: "skeleton" };
+  function buildPath() {
+    const ps = $("pathSvg"), W = innerWidth, H = innerHeight;
+    ps.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const road = $("pathRoad"); road.innerHTML = "";
+    const top = 136, bottom = H - 170, passes = bottom - top > 430 ? 4 : 3, gap = (bottom - top) / (passes - 1);
+    const xl = 34, xr = W - 34, rc = Math.min(40, gap / 2);
+    let d = `M${xl + 58} ${top}`, y = top, dir = 1;
+    for (let i = 0; i < passes; i++) {
+      if (i === passes - 1) { d += ` L${dir > 0 ? W - 112 : 112} ${y}`; break; }
+      const xe = dir > 0 ? xr : xl, xa = dir > 0 ? xr - rc : xl + rc;
+      d += ` L${xa} ${y} Q${xe} ${y} ${xe} ${y + rc} L${xe} ${y + gap - rc} Q${xe} ${y + gap} ${xa} ${y + gap}`;
+      y += gap; dir = -dir;
+    }
+    const night = settings.bedtime;
+    const stroke = (col, w, extra = {}) => el("path", Object.assign({ d, fill: "none", stroke: col, "stroke-width": w, "stroke-linecap": "round", "stroke-linejoin": "round" }, extra), road);
+    stroke(night ? "#2A3554" : "#E8C98A", 38);
+    stroke(night ? "#394871" : "#F7E9C6", 30);
+    stroke(night ? "rgba(255,243,214,.35)" : "rgba(255,255,255,.95)", 3, { "stroke-dasharray": "2 14" });
+    pathEl = stroke("none", 1); pathLen = pathEl.getTotalLength();
+    buildPathFood(); buildPathDest();
+  }
+  function buildPathFood() {
+    if (!pathEl) return;
+    const g = $("pathFood"); g.innerHTML = ""; pathFood = [];
+    const shapes = settings.bedtime ? starShapes : plantShapes, n = 16;
+    for (let i = 0; i < n; i++) {
+      const L = pathLen * (i + 1) / (n + 2), pt = pathEl.getPointAtLength(L);
+      const pg = el("g", { class: "plant" }, el("g", { transform: `translate(${pt.x} ${pt.y + 8}) scale(.8)` }, g));
+      shapes[i % shapes.length](pg);
+      pathFood.push({ L, g: pg });
+    }
+  }
+  const headLen = () => (fig ? FIGS[fig.kind].headX * FIGS[fig.kind].k : DINOS[settings.kind].headX) * PATH_SCALE;
+  function buildPathDest(sleeping) {
+    const g = $("pathDest"); g.innerHTML = ""; if (!pathEl) return;
+    const end = pathEl.getPointAtLength(pathLen), before = pathEl.getPointAtLength(pathLen - 6), dir = end.x >= before.x ? 1 : -1;
+    const x = end.x + dir * 46, y = end.y + 14;
+    const holder = el("g", { transform: `translate(${x} ${y}) scale(${PATH_SCALE})` }, g);
+    pathDestAt = { x, y };
+    if (settings.bedtime) {
+      if (!nextSpot) nextSpot = pick(Object.keys(SPOTS).filter(k => k !== lastSpot));
+      if (sleeping) { lastSpot = nextSpot; SPOTS[nextSpot](holder, settings.kind, dinoColours()); nextSpot = ""; }
+      else SPOTS[nextSpot](holder, null, dinoColours(), true);
+    } else {
+      if (!nextParty) nextParty = pickParty();
+      const f = PARTY_FIG[nextParty];
+      if (f) figImage(holder, renderFig(f, { ph: .25, col: f === "crab" ? "#E8623F" : pick(DREAM_COLS) }), 0, 0, 1.15);
+      else svgBalloon(el("g", { class: "floaty" }, el("g", { transform: "translate(0 -58)" }, holder)), pick(Object.keys(DINOS)), pick(DREAM_COLS), 42);
+    }
+  }
+  function applyTrack() {
+    const on = pathActive(), dp = $("dinoPos");
+    document.body.classList.toggle("pathMode", on);
+    if (on) { $("pathWalker").appendChild(dp); buildPath(); }
+    else if (dp.parentNode !== $("svg")) $("bedScene").after(dp);
+    $("trackCircle").classList.toggle("on", settings.track !== "path");
+    $("trackPath").classList.toggle("on", settings.track === "path");
+  }
+  window.addEventListener("resize", () => { if (pathActive()) { buildPath(); if (typeof draw === "function") draw(); } });
 
   /* ---------- timer state ---------- */
   let running = false, done = false, startedAt = 0, elapsedBefore = 0, rafId = 0, endTimer = 0, wakeLock = null, audioCtx = null;
-  const svg = $("svg");
+  const svg = { classList: document.body.classList };   // state classes live on <body>
 
   const fmt = ms => {
     let s = Math.ceil(Math.max(0, ms) / 1000);
@@ -847,9 +1193,21 @@
     const e = Math.min(elapsed(), settings.durMs);
     const p = settings.durMs ? e / settings.durMs : 0;
     const deg = p * 360;
-    $("dinoPos").setAttribute("transform", `rotate(${deg} ${CX} ${CY}) translate(${CX} ${CY - R})`);
-    $("arc").setAttribute("stroke-dashoffset", 100 - p * 100);
-    for (const pl of plants) pl.g.classList.toggle("eaten", e > 0 && deg >= pl.deg - 0.001);
+    if (fig && !fig.static) {
+      const i = running ? Math.floor(performance.now() / 95) % 8 : 0;
+      if (i !== fig.last) { fig.img.setAttribute("href", fig.frames[i].url); fig.last = i; }
+    }
+    if (pathActive() && pathEl) {
+      const L = pathLen * p, pt = pathEl.getPointAtLength(L), ah = pathEl.getPointAtLength(Math.min(pathLen, L + 4));
+      if (Math.abs(ah.x - pt.x) > .4) pathFlip = ah.x > pt.x ? 1 : -1;
+      $("dinoPos").setAttribute("transform", `translate(${pt.x} ${pt.y + 9}) scale(${PATH_SCALE * pathFlip} ${PATH_SCALE})`);
+      const hl = headLen();
+      for (const f of pathFood) f.g.classList.toggle("eaten", e > 0 && L + hl >= f.L);
+    } else {
+      $("dinoPos").setAttribute("transform", `rotate(${deg} ${CX} ${CY}) translate(${CX} ${CY - R})`);
+      $("arc").setAttribute("stroke-dashoffset", 100 - p * 100);
+      for (const pl of plants) pl.g.classList.toggle("eaten", e > 0 && deg >= pl.deg - 0.001);
+    }
     const bed = settings.bedtime, bath = settings.bath, small = done && (bed || bath);
     $("time").textContent = done ? (bed ? "Goodnight" : bath ? "All clean!" : "Done!") : fmt(settings.durMs - e);
     $("time").setAttribute("font-size", small ? 30 : 50);
@@ -885,7 +1243,8 @@
     bathTok++;
     const hadPj = $("dino").dataset.pj;
     svg.classList.remove("walking", "done", "asleep", "draining", "drained"); removePartyHat(); stopCelebration();
-    if (hadPj) setDino(settings.kind);
+    if (hadPj || (fig && fig.static)) setDino(settings.kind);
+    if (pathActive()) { pathFlip = 1; buildPathDest(); }
     lockScreen(false); updateButtons(); draw();
   }
   function finish() {
@@ -898,7 +1257,8 @@
       return;
     }
     if (settings.bedtime) {
-      buildBed(settings.kind); svg.classList.add("asleep");
+      if (pathActive()) buildPathDest(true); else buildBed(settings.kind);
+      svg.classList.add("asleep");
       lockScreen(false); updateButtons(); draw(); lullaby();
       return;
     }
@@ -914,20 +1274,22 @@
   }
   function bathEnding() { runBathEnding(pick(BATH_ENDINGS.filter(b => b !== lastBath))); }
   window.__bath = runBathEnding;
-  const PARTIES = ["confetti", "balloons", "fireworks", "monkeys", "crabs", "pirates", "ballerinas", "elves"];
+  const PARTIES = ["balloons", "monkeys", "crabs", "pirates", "ballerinas", "elves", "skeletons"];
+  let nextParty = "", nextSpot = "";
   let lastParty = "", celebToken = 0;
+  function pickParty() { return pick(PARTIES.filter(p => p !== lastParty)); }
   function celebrateRandom() {
-    const c = PARTIES.filter(p => p !== lastParty);
-    lastParty = c[Math.floor(Math.random() * c.length)];
-    document.body.dataset.party = lastParty;
-    celebrate(lastParty);
+    lastParty = nextParty || pickParty(); nextParty = "";
+    const extra = pick(["confetti", "fireworks"]);
+    document.body.dataset.party = lastParty; document.body.dataset.extra = extra;
+    celebrate(lastParty, extra);
   }
-  window.__celebrate = s => { document.body.dataset.party = s; celebrate(s); };
+  window.__celebrate = (s, x) => { document.body.dataset.party = s; celebrate(s, x); };
   function stopCelebration() {
     celebToken++;
     const cv = $("confetti"); cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); cv.style.display = "none";
   }
-  function celebrate(style) {
+  function celebrate(style, extra = "") {
     const my = ++celebToken;
     const cv = $("confetti"), ctx = cv.getContext("2d");
     cv.style.display = "block";
@@ -936,10 +1298,10 @@
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const cs = getComputedStyle(document.documentElement);
     const cols = [settings.dino, cs.getPropertyValue("--dino-dark").trim(), "#F6C445", "#E85D75", "#3FA7D6", "#F28C38", "#8E6CE0", "#5DBB63"];
-    const r = $("stage").getBoundingClientRect(), ox = r.left + r.width / 2, oy = r.top + r.height / 2;
+    const r = $("stage").getBoundingClientRect(), ox = r.width ? r.left + r.width / 2 : W / 2, oy = r.height ? r.top + r.height / 2 : H * .45;
     const END = 16000, FADE = 1000;     // every celebration runs 16 s, fading out over the last second
     const bits = [];
-    const n = style === "confetti" ? (reduce ? 40 : 160) : 0;
+    const n = style === "confetti" || extra === "confetti" ? (reduce ? 30 : extra ? 110 : 160) : 0;
     [0, 4000, 8000].forEach(born => {
       for (let i = 0; i < n; i++) {
         const a = -Math.PI / 2 + (Math.random() - .5) * Math.PI * 1.3, sp = 4 + Math.random() * 6;
@@ -1015,7 +1377,7 @@
     };
     // fireworks
     const rockets = [], sparks = [];
-    if (style === "fireworks") for (let i = 0; i < (reduce ? 6 : 16); i++)
+    if (style === "fireworks" || extra === "fireworks") for (let i = 0; i < (reduce ? 5 : extra ? 12 : 16); i++)
       rockets.push({ x0: W * (.15 + Math.random() * .7), y1: H * (.1 + Math.random() * .3), delay: i * (reduce ? 2200 : 820) + Math.random() * 300,
         dur: 800 + Math.random() * 300, col: cols[(i * 3 + 2) % cols.length], col2: cols[(i * 5 + 4) % cols.length], boom: false });
     // swinging monkeys
@@ -1254,6 +1616,10 @@
       ctx.stroke();
       ctx.restore();
     };
+    // ---- skeletons dancing across in two conga lines ----
+    const skels = [];
+    if (style === "skeletons") for (let row = 0; row < 2; row++) for (let k = 0; k < (reduce ? 2 : 5); k++)
+      skels.push({ dir: row ? -1 : 1, lane: H * (.55 + row * .22), delay: row * 2600 + k * 950, speed: 58, ph: Math.random(), s: 2.2 });
     const t0 = performance.now(); let last = t0;
     (function step(now) {
       if (my !== celebToken) return;
@@ -1330,6 +1696,15 @@
         const u = ((t - e.delay) / e.hopP + e.ph) % 1, y = e.lane - e.hopH * 4 * u * (1 - u);
         const squash = u < .08 || u > .92 ? .9 : 1;
         ctx.globalAlpha = fade; drawElf(x, y, e.dir, e, squash);
+      }
+      for (const sk of skels) {
+        if (t < sk.delay) { alive++; continue; }
+        const x = sk.dir > 0 ? -50 + sk.speed * (t - sk.delay) / 1000 : W + 50 - sk.speed * (t - sk.delay) / 1000;
+        if (x < -70 || x > W + 70) continue; alive++;
+        const ph = ((t / 650) + sk.ph) % 1;
+        ctx.save(); ctx.globalAlpha = fade; ctx.translate(x, sk.lane - Math.abs(Math.sin(ph * TAU)) * 10); ctx.rotate(Math.sin(ph * TAU) * .08); ctx.scale(sk.s, sk.s);
+        drawFig(ctx, "skeleton", { ph, dance: true, eyes: "open", acc: "none", col: "#fff" });
+        ctx.restore();
       }
       for (const b of boats) {
         if (t < b.delay) { alive++; continue; }
@@ -1475,7 +1850,7 @@
         const b = document.createElement("button");
         b.className = "sw" + (settings[key].toLowerCase() === c.toLowerCase() ? " on" : "");
         b.style.background = c; b.setAttribute("aria-label", c);
-        b.onclick = () => { settings[key] = c; save(); applyColours(); };
+        b.onclick = () => { settings[key] = c; save(); applyColours(); if (key === "dino") colourChanged(); };
         box.appendChild(b);
       });
       const pk = document.createElement("label"); pk.className = "picker"; pk.title = "Pick any colour";
@@ -1483,7 +1858,7 @@
       if (isCustom) { pk.style.background = settings[key]; pk.style.boxShadow = "0 0 0 3px #1F2A33"; }
       const inp = document.createElement("input"); inp.type = "color"; inp.value = settings[key];
       inp.oninput = () => { settings[key] = inp.value; applyColours(); };
-      inp.onchange = () => { settings[key] = inp.value; save(); applyColours(); };
+      inp.onchange = () => { settings[key] = inp.value; save(); applyColours(); if (key === "dino") colourChanged(); };
       pk.appendChild(inp); box.appendChild(pk);
     };
     make("bgSw", settings.bath ? BATH_SWATCHES : settings.bedtime ? NIGHT_SWATCHES : BG_SWATCHES, settings.bath ? "bgBath" : settings.bedtime ? "bgNight" : "bg");
@@ -1551,14 +1926,16 @@
     settings.bedtime = m === "bed"; settings.bath = m === "bath";
     settings.durMs = settings.durByMode[m] || (m === "bath" ? 10 * 60000 : settings.durMs);
     save(); showMode();
-    setDino(settings.kind); applyColours(); reset(); renderPresets();
+    setDino(settings.kind); applyColours(); applyTrack(); reset(); renderPresets();
   }
+  $("trackCircle").onclick = () => { settings.track = "circle"; save(); applyTrack(); reset(); };
+  $("trackPath").onclick = () => { settings.track = "path"; save(); applyTrack(); reset(); };
   $("dayBtn").onclick = () => setMode("day");
   $("bathBtn").onclick = () => setMode("bath");
   $("bedBtn").onclick = () => setMode("bed");
   if (!settings.durByMode) settings.durByMode = {};
   showMode();
-  setDino(settings.kind); applyColours(); renderPresets(); draw(); updateButtons();
+  setDino(settings.kind); applyColours(); renderPresets(); applyTrack(); reset();
 })();
 </script>
 </body>
