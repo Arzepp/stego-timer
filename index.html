@@ -539,6 +539,28 @@
   })();
 
   /* ---------- plants ---------- */
+  // Path mode (any walker): soft-coloured flowers mixed with little round bushes, no trees.
+  const pathFlower = (petal, mid) => g => {
+    el("rect", { x: -1.3, y: -18, width: 2.6, height: 18, rx: 1.3, fill: "#4FAE57" }, g);
+    el("ellipse", { cx: -4.5, cy: -7, rx: 5.5, ry: 2.6, fill: "#6BBF59", transform: "rotate(-25 -4.5 -7)" }, g);
+    el("ellipse", { cx: 4.5, cy: -11, rx: 5, ry: 2.4, fill: "#6BBF59", transform: "rotate(25 4.5 -11)" }, g);
+    for (let k = 0; k < 5; k++) {
+      const a = (k * 72 - 90) * Math.PI / 180;
+      el("circle", { cx: Math.cos(a) * 4.6, cy: -21 + Math.sin(a) * 4.6, r: 3.5, fill: petal }, g);
+    }
+    el("circle", { cx: 0, cy: -21, r: 2.6, fill: mid }, g);
+  };
+  const pathBush = dots => g => {
+    el("circle", { cx: -7, cy: -7, r: 7.5, fill: "#5DBB63" }, g);
+    el("circle", { cx: 7, cy: -7, r: 7.5, fill: "#5DBB63" }, g);
+    el("circle", { cx: 0, cy: -13, r: 9, fill: "#6BC46A" }, g);
+    el("ellipse", { cx: -3, cy: -17, rx: 3.5, ry: 2, fill: "#fff", opacity: .25 }, g);
+    if (dots) [[-6, -9], [2, -16], [7, -8]].forEach(([x, y]) => el("circle", { cx: x, cy: y, r: 1.7, fill: dots }, g));
+  };
+  const pathPlantShapes = [
+    pathFlower("#F7A8C4", "#F6C445"), pathBush(), pathFlower("#C9B6F2", "#F6C445"), pathFlower("#FFE08A", "#F28C38"),
+    pathBush("#F7A8C4"), pathFlower("#FFFFFF", "#F6C445"), pathFlower("#FFC4A3", "#F28C38"), pathBush()
+  ];
   const plantShapes = [
     g => { // fern
       el("rect", { x: -1.6, y: -26, width: 3.2, height: 26, rx: 1.6, fill: "#3E9B4F" }, g);
@@ -1310,7 +1332,7 @@
   function buildPathFood() {
     if (!pathEl) return;
     const g = $("pathFood"); g.innerHTML = ""; pathFood = [];
-    const shapes = settings.bedtime ? starShapes : plantShapes, n = 16;
+    const shapes = settings.bedtime ? starShapes : pathPlantShapes, n = 16;
     for (let i = 0; i < n; i++) {
       const L = pathLen * (i + 1) / (n + 2), pt = pathEl.getPointAtLength(L);
       const pg = el("g", { class: "plant" }, el("g", { transform: `translate(${pt.x} ${pt.y + 8}) scale(.8)` }, g));
