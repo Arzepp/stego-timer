@@ -1122,13 +1122,24 @@
     ps.setAttribute("viewBox", `0 0 ${W} ${H}`);
     const road = $("pathRoad"); road.innerHTML = "";
     const top = 136, bottom = H - 170, passes = bottom - top > 430 ? 4 : 3, gap = (bottom - top) / (passes - 1);
-    const xl = 34, xr = W - 34, rc = Math.min(40, gap / 2);
-    let d = `M${xl + 58} ${top}`, y = top, dir = 1;
+    // Each pass is a gentle wave; ends taper flat so they join the rounded turns smoothly.
+    const xl = 34, xr = W - 34, rx = Math.min(gap / 2, 30 + W * .04), amp = Math.min(gap * .12, 22);
+    const wave = (x0, x1, y0, flip) => {
+      const span = x1 - x0, halves = Math.max(2, Math.round(Math.abs(span) / 150)), steps = Math.ceil(Math.abs(span) / 4);
+      let s = "";
+      for (let j = 1; j <= steps; j++) {
+        const t = j / steps, e = Math.min(1, t / .14, (1 - t) / .14), taper = e * e * (3 - 2 * e);
+        s += ` L${(x0 + span * t).toFixed(1)} ${(y0 + flip * amp * taper * Math.sin(Math.PI * halves * t)).toFixed(1)}`;
+      }
+      return s;
+    };
+    let x = xl + 58, d = `M${x} ${top}`, y = top, dir = 1;
     for (let i = 0; i < passes; i++) {
-      if (i === passes - 1) { d += ` L${dir > 0 ? W - 112 : 112} ${y}`; break; }
-      const xe = dir > 0 ? xr : xl, xa = dir > 0 ? xr - rc : xl + rc;
-      d += ` L${xa} ${y} Q${xe} ${y} ${xe} ${y + rc} L${xe} ${y + gap - rc} Q${xe} ${y + gap} ${xa} ${y + gap}`;
-      y += gap; dir = -dir;
+      const flip = i % 2 ? -1 : 1;
+      if (i === passes - 1) { d += wave(x, dir > 0 ? W - 112 : 112, y, flip); break; }
+      const xe = dir > 0 ? xr : xl, xa = xe - dir * rx, k = dir * rx * 4 / 3;
+      d += wave(x, xa, y, flip) + ` C${xa + k} ${y} ${xa + k} ${y + gap} ${xa} ${y + gap}`;
+      y += gap; dir = -dir; x = xa;
     }
     const night = settings.bedtime;
     const stroke = (col, w, extra = {}) => el("path", Object.assign({ d, fill: "none", stroke: col, "stroke-width": w, "stroke-linecap": "round", "stroke-linejoin": "round" }, extra), road);
