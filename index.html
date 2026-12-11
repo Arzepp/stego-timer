@@ -1247,13 +1247,13 @@
       // water runs off the screen edge like a river; cliffs stop short with a rounded end
       const lim = water ? null : (pk.dir > 0 ? 30 + W * .12 : W - 30 - W * .12), keep = ([x]) => lim === null || (pk.dir > 0 ? x >= lim : x <= lim);
       const wob = (x, ph) => water ? 6 * Math.sin(x / 43 + ph) + 3.5 * Math.sin(x / 17 + ph * 2) : 0;
-      let topRow = rows[i].map(([x, y]) => [x, y + mt + 4 * !!water + wob(x, i)]).filter(keep), botRow = rows[i + 1].map(([x, y]) => [x, y - mb - 4 * !!water - wob(x, i + 2.3)]).filter(keep);
+      let topRow = rows[i].map(([x, y]) => [x, y + mt + 12 * !!water + wob(x, i)]).filter(keep), botRow = rows[i + 1].map(([x, y]) => [x, y - mb - 12 * !!water - wob(x, i + 2.3)]).filter(keep);
       if (water) { // carry the wobbly banks out to the screen edge instead of a straight line
-        const ty = rows[i][0][1] + mt + 4, by = rows[i + 1][rows[i + 1].length - 1][1] - mb - 4, ext = [];
+        const ty = rows[i][0][1] + mt + 12, by = rows[i + 1][rows[i + 1].length - 1][1] - mb - 12, ext = [];
         for (let x = topRow[0][0] - pk.dir * 6; pk.dir > 0 ? x > edge : x < edge; x -= pk.dir * 6) ext.push(x);
         // where a road bend sits beside the river mouth, let the water fill the corner and hug the bend
         const road = []; for (let L = 0; L <= pathLen; L += 5) road.push(pathEl.getPointAtLength(L));
-        const clear = (x, y) => road.every(p => (p.x - x) ** 2 + (p.y - y) ** 2 > 46 * 46);
+        const clear = (x, y) => road.every(p => (p.x - x) ** 2 + (p.y - y) ** 2 > 56 * 56);
         const reachY = (x, y, step, max) => { let d = 0; while (d < max && clear(x, y + step * (d + 3))) d += 3; return d; };
         const gapH = rows[i + 1][0][1] - rows[i][0][1], fillTop = i > 0, fillBot = i + 2 < rows.length;
         topRow = ext.reverse().map(x => [x, ty + wob(x, i) - (fillTop ? reachY(x, ty, -1, gapH * .5) : 0)]).concat(topRow);
