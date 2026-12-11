@@ -168,9 +168,11 @@
   .pathMode #pathSvg{display:block}
   .pathMode #stage{display:none}
   .pathMode .row.main{position:absolute; left:0; right:0; bottom:max(26px, env(safe-area-inset-bottom)); margin:0; z-index:5}
+  .nightDot{opacity:.25; animation:nightDot 6s ease-in-out infinite alternate}
+  @keyframes nightDot{from{opacity:.15} to{opacity:.45}}
   .hint{font-size:.78rem; opacity:.6; margin-top:2px}
   @media (prefers-reduced-motion: reduce){
-    .duckBob,#drainSwirl,.twinkle{animation:none}
+    .duckBob,#drainSwirl,.twinkle,.nightDot{animation:none}
     .dreamSwing,.scuttle,.floaty{animation:none}
     .partyHat{animation:none}
     .bedtime #sky circle,.walking .capInner,.zz,.dream,.breathe{animation:none} .zz{opacity:.8}
@@ -180,7 +182,7 @@
 </head>
 <body>
 
-  <svg id="pathSvg" aria-hidden="true"><g id="pathRoad"></g><g id="pathFood"></g><g id="pathDest"></g><g id="pathWalker"></g></svg>
+  <svg id="pathSvg" aria-hidden="true"><g id="pathDeco"></g><g id="pathRoad"></g><g id="pathFood"></g><g id="pathDest"></g><g id="pathWalker"></g></svg>
   <div id="stage">
     <svg id="svg" viewBox="-8 -8 416 416" aria-label="Stegosaurus timer">
       <g id="sky"></g>
@@ -1122,13 +1124,13 @@
     ps.setAttribute("viewBox", `0 0 ${W} ${H}`);
     const road = $("pathRoad"); road.innerHTML = "";
     const top = 136, bottom = H - 170, passes = bottom - top > 430 ? 4 : 3, gap = (bottom - top) / (passes - 1);
-    // Each pass is a gentle wave; ends taper flat so they join the rounded turns smoothly.
-    const xl = 34, xr = W - 34, rx = Math.min(gap / 2, 30 + W * .04), amp = Math.min(gap * .12, 22);
+    // Each pass is a broad, gentle curve; ends taper flat so they join the rounded turns smoothly.
+    const xl = 34, xr = W - 34, rx = Math.min(gap / 2, 30 + W * .04), amp = Math.min(gap * .14, 26);
     const wave = (x0, x1, y0, flip) => {
-      const span = x1 - x0, halves = Math.max(2, Math.round(Math.abs(span) / 150)), steps = Math.ceil(Math.abs(span) / 4);
+      const span = x1 - x0, halves = Math.max(1, Math.round(Math.abs(span) / 420)), steps = Math.ceil(Math.abs(span) / 4);
       let s = "";
       for (let j = 1; j <= steps; j++) {
-        const t = j / steps, e = Math.min(1, t / .14, (1 - t) / .14), taper = e * e * (3 - 2 * e);
+        const t = j / steps, e = Math.min(1, t / .2, (1 - t) / .2), taper = e * e * (3 - 2 * e);
         s += ` L${(x0 + span * t).toFixed(1)} ${(y0 + flip * amp * taper * Math.sin(Math.PI * halves * t)).toFixed(1)}`;
       }
       return s;
@@ -1147,7 +1149,47 @@
     stroke(night ? "#394871" : "#F7E9C6", 30);
     stroke(night ? "rgba(255,243,214,.35)" : "rgba(255,255,255,.95)", 3, { "stroke-dasharray": "2 14" });
     pathEl = stroke("none", 1); pathLen = pathEl.getTotalLength();
+    buildPathDeco(W, H, top, bottom, night);
     buildPathFood(); buildPathDest();
+  }
+  // Quiet, still scenery in the empty space: grass tufts and pebbles, plus soft clouds by day or faint dots at night.
+  function buildPathDeco(W, H, top, bottom, night) {
+    const g = $("pathDeco"); g.innerHTML = "";
+    let seed = 7;   // fixed seed: same layout every time, no jumping around
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const pts = [];
+    for (let L = 0; L <= pathLen; L += 12) pts.push(pathEl.getPointAtLength(L));
+    const taken = [];
+    const free = (x, y, clear, gapTo) => pts.every(p => (p.x - x) ** 2 + (p.y - y) ** 2 > clear * clear) && taken.every(t => (t.x - x) ** 2 + (t.y - y) ** 2 > (gapTo + t.r) ** 2);
+    const place = (n, clear, r, y0, y1, draw) => {
+      for (let k = 0, tries = 0; k < n && tries < n * 60; tries++) {
+        const x = 20 + rnd() * (W - 40), y = y0 + rnd() * (y1 - y0);
+        if (!free(x, y, clear, r)) continue;
+        taken.push({ x, y, r }); draw(x, y); k++;
+      }
+    };
+    const area = W * H / 1e5;
+    if (night) {
+      place(Math.round(area * 4), 34, 14, 70, H - 110, (x, y) => {
+        const c = el("circle", { class: "nightDot", cx: x.toFixed(1), cy: y.toFixed(1), r: (1 + rnd() * 1.2).toFixed(1), fill: "#FFF3D6" }, g);
+        c.style.animationDelay = (-rnd() * 6).toFixed(1) + "s";
+      });
+    } else {
+      place(Math.max(2, Math.round(area * .5)), 62, 70, 60, bottom - 40, (x, y) => {
+        const s = .7 + rnd() * .5, cg = el("g", { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s.toFixed(2)})`, fill: "#fff", opacity: .55 }, g);
+        el("ellipse", { cx: 0, cy: 4, rx: 30, ry: 9 }, cg); el("circle", { cx: -10, cy: 0, r: 11 }, cg); el("circle", { cx: 8, cy: -4, r: 14 }, cg);
+      });
+    }
+    const op = night ? .35 : .7;
+    place(Math.round(area * 2.2), 32, 12, top - 20, H - 120, (x, y) => {
+      const tg = el("g", { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})`, opacity: op }, g);
+      if (rnd() < .6) {
+        el("path", { d: "M-5 0 Q-6 -6 -9 -9 M0 0 Q0 -8 1 -12 M5 0 Q6 -5 9 -8", stroke: night ? "#5E7A68" : "#7DBE72", "stroke-width": 2, fill: "none", "stroke-linecap": "round" }, tg);
+      } else {
+        el("ellipse", { cx: -3, cy: 0, rx: 5, ry: 3.4, fill: night ? "#56627E" : "#B9C3C9" }, tg);
+        el("ellipse", { cx: 4, cy: 1, rx: 3.2, ry: 2.4, fill: night ? "#4B5672" : "#A6B1B8" }, tg);
+      }
+    });
   }
   function buildPathFood() {
     if (!pathEl) return;
