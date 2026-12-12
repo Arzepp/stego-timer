@@ -1156,14 +1156,15 @@
     const road = $("pathRoad"); road.innerHTML = "";
     const top = 136, bottom = H - 170, passes = bottom - top > 430 ? 4 : 3, gap = (bottom - top) / (passes - 1);
     // Each pass is a broad, gentle curve; ends taper flat so they join the rounded turns smoothly.
-    const xl = 34, xr = W - 34, rx = Math.min(gap / 2, 30 + W * .04), amp = Math.min(gap * .14, 26);
+    // Turns are as close to a round half-circle as the screen width allows, so there are no tight hairpins.
+    const xl = 34, xr = W - 34, rx = Math.min(gap / 2, 30 + W * .11), amp = Math.min(gap * .11, 20);
     const rows = [], pockets = [];
     const wave = (x0, x1, y0, flip) => {
       const row = []; rows.push(row);
-      const span = x1 - x0, halves = Math.max(1, Math.round(Math.abs(span) / 420)), steps = Math.ceil(Math.abs(span) / 4);
+      const span = x1 - x0, halves = Math.max(1, Math.round(Math.abs(span) / 560)), steps = Math.ceil(Math.abs(span) / 4);
       let s = "";
       for (let j = 1; j <= steps; j++) {
-        const t = j / steps, e = Math.min(1, t / .2, (1 - t) / .2), taper = e * e * (3 - 2 * e);
+        const t = j / steps, e = Math.min(1, t / .35, (1 - t) / .35), taper = e * e * (3 - 2 * e);
         const px = x0 + span * t, py = y0 + flip * amp * taper * Math.sin(Math.PI * halves * t);
         if (j === 1) row.push([x0, y0]);
         row.push([px, py]);
