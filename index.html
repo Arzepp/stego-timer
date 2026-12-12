@@ -1247,7 +1247,7 @@
       const water = i % 2 === 0, mt = 34, mb = water ? 34 : 52, edge = pk.dir > 0 ? -40 : W + 40;
       // water runs off the screen edge like a river; cliffs stop short with a rounded end
       const lim = water ? null : (pk.dir > 0 ? 30 + W * .12 : W - 30 - W * .12), keep = ([x]) => lim === null || (pk.dir > 0 ? x >= lim : x <= lim);
-      const wob = (x, ph) => water ? 6 * Math.sin(x / 43 + ph) + 3.5 * Math.sin(x / 17 + ph * 2) : 0;
+      const wob = (x, ph) => water ? 6 * Math.sin(x / 75 + ph) + 2 * Math.sin(x / 38 + ph * 2) : 0;
       let topRow = rows[i].map(([x, y]) => [x, y + mt + 12 * !!water + wob(x, i)]).filter(keep), botRow = rows[i + 1].map(([x, y]) => [x, y - mb - 12 * !!water - wob(x, i + 2.3)]).filter(keep);
       if (water) { // carry the wobbly banks out to the screen edge instead of a straight line
         const ty = rows[i][0][1] + mt + 12, by = rows[i + 1][rows[i + 1].length - 1][1] - mb - 12, ext = [];
@@ -1257,13 +1257,19 @@
         const clear = (x, y) => road.every(p => (p.x - x) ** 2 + (p.y - y) ** 2 > 56 * 56);
         const reachY = (x, y, step, max) => { let d = 0; while (d < max && clear(x, y + step * (d + 3))) d += 3; return d; };
         const gapH = rows[i + 1][0][1] - rows[i][0][1], fillTop = i > 0, fillBot = i + 2 < rows.length;
-        topRow = ext.reverse().map(x => [x, ty + wob(x, i) - (fillTop ? reachY(x, ty, -1, gapH * .5) : 0)]).concat(topRow);
-        botRow = botRow.concat(ext.slice().reverse().map(x => [x, by - wob(x, i + 2.3) + (fillBot ? reachY(x, by, 1, gapH * .5) : 0)]));
+        // how far the water may spread into the corner, eased so the bank bends gently instead of in steps
+        // (a sliding minimum then a sliding average never pushes the water closer to the road)
+        const ease = (v, r) => { const m = v.map((_, j) => Math.min(...v.slice(Math.max(0, j - r), j + r + 1))); return m.map((_, j) => { const w = m.slice(Math.max(0, j - r), j + r + 1); return w.reduce((p, q) => p + q, 0) / w.length; }); };
+        const xs = ext.reverse(), upT = ease(xs.map(x => fillTop ? reachY(x, ty, -1, gapH * .5) : 0), 4), dnB = ease(xs.map(x => fillBot ? reachY(x, by, 1, gapH * .5) : 0), 4);
+        topRow = xs.map((x, j) => [x, ty + wob(x, i) - upT[j]]).concat(topRow);
+        botRow = botRow.concat(xs.map((x, j) => [x, by - wob(x, i + 2.3) + dnB[j]]).reverse());
       }
       const a = topRow[topRow.length - 1], b = botRow[0], cx = pk.xa + pk.dir * 2 * Math.max(0, pk.reach - 12);
       const t0 = topRow[0], bN = botRow[botRow.length - 1];
       let d = (water ? `M${P([edge, t0[1]])} L` : "M") + topRow.map(P).join(" L");
-      d += ` Q${cx.toFixed(1)} ${((a[1] + b[1]) / 2).toFixed(1)} ${P(b)} L` + botRow.map(P).join(" L");
+      // a round end: both banks leave level and meet in a smooth curve rather than a point
+      const ck = (cx - (a[0] + b[0]) / 2) * 2 / 3;
+      d += ` C${(a[0] + ck).toFixed(1)} ${a[1].toFixed(1)} ${(b[0] + ck).toFixed(1)} ${b[1].toFixed(1)} ${P(b)} L` + botRow.map(P).join(" L");
       d += water ? ` L${P([edge, bN[1]])} Z` : ` C${(bN[0] - pk.dir * 40).toFixed(1)} ${bN[1].toFixed(1)} ${(t0[0] - pk.dir * 40).toFixed(1)} ${t0[1].toFixed(1)} ${P(t0)} Z`;
       let hit;
       if (water) {
