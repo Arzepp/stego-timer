@@ -1245,26 +1245,34 @@
     const P = ([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`;
     pockets.forEach((pk, i) => {
       const water = i % 2 === 0, mt = 34, mb = water ? 34 : 52, edge = pk.dir > 0 ? -40 : W + 40;
-      // water runs off the screen edge like a river; cliffs stop short with a rounded end
-      const lim = water ? null : (pk.dir > 0 ? 30 + W * .12 : W - 30 - W * .12), keep = ([x]) => lim === null || (pk.dir > 0 ? x >= lim : x <= lim);
-      const wob = (x, ph) => water ? 6 * Math.sin(x / 43 + ph) + 3.5 * Math.sin(x / 17 + ph * 2) : 0;
-      let topRow = rows[i].map(([x, y]) => [x, y + mt + 12 * !!water + wob(x, i)]).filter(keep), botRow = rows[i + 1].map(([x, y]) => [x, y - mb - 12 * !!water - wob(x, i + 2.3)]).filter(keep);
-      if (water) { // carry the wobbly banks out to the screen edge instead of a straight line
-        const ty = rows[i][0][1] + mt + 12, by = rows[i + 1][rows[i + 1].length - 1][1] - mb - 12, ext = [];
+      // water runs off the screen edge like a river, and the cliff runs off the edge too
+      const keep = () => true, lift = water ? 12 : 0;
+      const wob = (x, ph) => water ? 6 * Math.sin(x / 75 + ph) + 2 * Math.sin(x / 38 + ph * 2) : 0;
+      let topRow = rows[i].map(([x, y]) => [x, y + mt + lift + wob(x, i)]).filter(keep), botRow = rows[i + 1].map(([x, y]) => [x, y - mb - lift - wob(x, i + 2.3)]).filter(keep);
+      { // carry the edges out to the screen edge instead of a straight line
+        const ty = rows[i][0][1] + mt + lift, by = rows[i + 1][rows[i + 1].length - 1][1] - mb - lift, ext = [];
         for (let x = topRow[0][0] - pk.dir * 6; pk.dir > 0 ? x > edge : x < edge; x -= pk.dir * 6) ext.push(x);
         // where a road bend sits beside the river mouth, let the water fill the corner and hug the bend
         const road = []; for (let L = 0; L <= pathLen; L += 5) road.push(pathEl.getPointAtLength(L));
-        const clear = (x, y) => road.every(p => (p.x - x) ** 2 + (p.y - y) ** 2 > 56 * 56);
+        const room = water ? 56 : 32, clear = (x, y) => road.every(p => (p.x - x) ** 2 + (p.y - y) ** 2 > room * room);
         const reachY = (x, y, step, max) => { let d = 0; while (d < max && clear(x, y + step * (d + 3))) d += 3; return d; };
         const gapH = rows[i + 1][0][1] - rows[i][0][1], fillTop = i > 0, fillBot = i + 2 < rows.length;
-        topRow = ext.reverse().map(x => [x, ty + wob(x, i) - (fillTop ? reachY(x, ty, -1, gapH * .5) : 0)]).concat(topRow);
-        botRow = botRow.concat(ext.slice().reverse().map(x => [x, by - wob(x, i + 2.3) + (fillBot ? reachY(x, by, 1, gapH * .5) : 0)]));
+        // how far the water (or cliff, which flares both up and down) may spread into the corners, eased so the bank bends gently instead of in steps
+        // (a sliding minimum then a sliding average never pushes the water closer to the road)
+        const ease = (v, r) => { const m = v.map((_, j) => Math.min(...v.slice(Math.max(0, j - r), j + r + 1))); return m.map((_, j) => { const w = m.slice(Math.max(0, j - r), j + r + 1); return w.reduce((p, q) => p + q, 0) / w.length; }); };
+        let xs = ext.reverse(), upT = ease(xs.map(x => fillTop ? reachY(x, ty, -1, gapH * (water ? .5 : .9)) : 0), water ? 4 : 5), dnB = ease(xs.map(x => fillBot ? reachY(x, by, 1, gapH * (water ? .5 : .9)) : 0), water ? 4 : 5);
+        // ease the spread in from where the banks leave the road, so there is no step at the join
+        const x0 = xs[xs.length - 1]; xs.forEach((x, j) => { const e = Math.min(1, Math.abs(x - x0) / 80), f = e * e * (3 - 2 * e); upT[j] *= f; dnB[j] *= f; });
+        topRow = xs.map((x, j) => [x, ty + wob(x, i) - upT[j]]).concat(topRow);
+        botRow = botRow.concat(xs.map((x, j) => [x, by - wob(x, i + 2.3) + dnB[j]]).reverse());
       }
       const a = topRow[topRow.length - 1], b = botRow[0], cx = pk.xa + pk.dir * 2 * Math.max(0, pk.reach - 12);
       const t0 = topRow[0], bN = botRow[botRow.length - 1];
-      let d = (water ? `M${P([edge, t0[1]])} L` : "M") + topRow.map(P).join(" L");
-      d += ` Q${cx.toFixed(1)} ${((a[1] + b[1]) / 2).toFixed(1)} ${P(b)} L` + botRow.map(P).join(" L");
-      d += water ? ` L${P([edge, bN[1]])} Z` : ` C${(bN[0] - pk.dir * 40).toFixed(1)} ${bN[1].toFixed(1)} ${(t0[0] - pk.dir * 40).toFixed(1)} ${t0[1].toFixed(1)} ${P(t0)} Z`;
+      let d = `M${P([edge, t0[1]])} L` + topRow.map(P).join(" L");
+      // a round end: both banks leave level and meet in a smooth curve rather than a point
+      const ck = (cx - (a[0] + b[0]) / 2) * 2 / 3;
+      d += ` C${(a[0] + ck).toFixed(1)} ${a[1].toFixed(1)} ${(b[0] + ck).toFixed(1)} ${b[1].toFixed(1)} ${P(b)} L` + botRow.map(P).join(" L");
+      d += ` L${P([edge, bN[1]])} Z`;
       let hit;
       if (water) {
         el("path", { d, fill: "none", stroke: night ? "#2F3C62" : "#EADBAE", "stroke-width": 12, "stroke-linejoin": "round" }, g);
@@ -1296,7 +1304,7 @@
       const big = take(18, 0);
       if (big) spots.push({ water, x: big.x, y: big.y });
       if (big && !water) used.push({ x: big.x, y: big.y - 25 }, { x: big.x, y: big.y - 50 });   // keep the cactus (and owl) clear
-      const n = water ? Math.max(2, Math.round(bb.width / 140)) : Math.max(9, Math.round(bb.width / 55));
+      const n = water ? Math.max(2, Math.round(bb.width / 140)) : Math.max(18, Math.round(bb.width / 28));
       const x0 = Math.max(bb.x, 8), cw = (Math.min(bb.x + bb.width, W - 8) - x0) / n;
       for (let k = 0, tries = 0; k < n && tries < n * 8; tries++) {
         // cliffs: one item per slice across the mesa so they spread out; water: anywhere
@@ -1310,7 +1318,7 @@
           if (!night && k % 2) { el("path", { d: "M0 0 m-7 0 a7 4.5 0 1 0 7 -4.5 L0 0 Z", fill: "#6BBF59" }, tg); }
           else el("path", { d: "M-9 0 Q-4.5 -3 0 0 Q4.5 3 9 0", stroke: night ? "rgba(255,243,214,.3)" : "rgba(255,255,255,.85)", "stroke-width": 1.8, fill: "none", "stroke-linecap": "round" }, tg);
         } else {
-          const kind = [1, 3, 2, 3, 0, 3][k % 6];
+          const kind = [3, 4, 1, 3, 2, 4, 3, 0, 4][k % 9];
           if (kind === 1) el("path", { d: "M-6 -2 L-1 1 L3 -1 L7 2", stroke: night ? "#2C2C48" : "#B08F66", "stroke-width": 1.6, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, tg);
           else if (kind === 2) { el("ellipse", { cx: -3, cy: 0, rx: 5.5, ry: 3.6, fill: night ? "#2A2A44" : "#A7876A" }, tg); el("ellipse", { cx: 4, cy: 1, rx: 3.4, ry: 2.5, fill: night ? "#24243C" : "#957659" }, tg); el("ellipse", { cx: -4.5, cy: -1.2, rx: 2, ry: 1, fill: "#fff", opacity: .25 }, tg); }
           else if (kind === 3) { // little mushrooms with different caps, sometimes in pairs
@@ -1321,6 +1329,19 @@
               el("circle", { cx: -2.2, cy: -7.6, r: 1, fill: dot }, m); el("circle", { cx: 1.8, cy: -8.6, r: .85, fill: dot }, m); };
             const c1 = caps[capN++ % caps.length];
             one(0, 1, c1); if (rnd() < .5) one(6.5, .7, rnd() < .5 ? c1 : caps[capN++ % caps.length]);
+          }
+          else if (kind === 4) { // small cacti: a tall one with an arm, or a round barrel cactus, some with a flower
+            const cc = night ? "#46685A" : "#5FA85A", rib = night ? "#3A5A4D" : "#4E9449", m = el("g", { opacity: night ? .8 : 1 }, tg);
+            if (capN++ % 2) {
+              el("path", { d: "M2 -9 L6 -9 Q8 -9 8 -12 L8 -16", stroke: cc, "stroke-width": 4, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, m);
+              el("rect", { x: -3.5, y: -22, width: 7, height: 22, rx: 3.5, fill: cc }, m);
+              el("path", { d: "M0 -19 L0 -2", stroke: rib, "stroke-width": 1, "stroke-linecap": "round" }, m);
+              if (!night && rnd() < .5) el("circle", { cx: 0, cy: -22.5, r: 2.2, fill: "#F58FA8" }, m);
+            } else {
+              el("ellipse", { cx: 0, cy: -6, rx: 7, ry: 6.5, fill: cc }, m);
+              el("path", { d: "M-3.5 -11 Q-4.5 -6 -3.5 -1 M0 -12.5 L0 0 M3.5 -11 Q4.5 -6 3.5 -1", stroke: rib, "stroke-width": 1, fill: "none", "stroke-linecap": "round" }, m);
+              if (!night) el("circle", { cx: 0, cy: -12.5, r: 2, fill: rnd() < .5 ? "#F6C445" : "#F58FA8" }, m);
+            }
           }
           else el("path", { d: "M-5 0 Q-6 -6 -9 -9 M0 0 Q0 -8 1 -12 M5 0 Q6 -5 9 -8", stroke: night ? "#56706A" : "#7DBE72", "stroke-width": 2, fill: "none", "stroke-linecap": "round" }, tg);
         }
