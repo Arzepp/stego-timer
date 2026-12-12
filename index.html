@@ -1245,12 +1245,12 @@
     const P = ([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`;
     pockets.forEach((pk, i) => {
       const water = i % 2 === 0, mt = 34, mb = water ? 34 : 52, edge = pk.dir > 0 ? -40 : W + 40;
-      // water runs off the screen edge like a river; cliffs stop short with a rounded end
-      const lim = water ? null : (pk.dir > 0 ? 30 + W * .12 : W - 30 - W * .12), keep = ([x]) => lim === null || (pk.dir > 0 ? x >= lim : x <= lim);
+      // water runs off the screen edge like a river, and the cliff runs off the edge too
+      const keep = () => true, lift = water ? 12 : 0;
       const wob = (x, ph) => water ? 6 * Math.sin(x / 75 + ph) + 2 * Math.sin(x / 38 + ph * 2) : 0;
-      let topRow = rows[i].map(([x, y]) => [x, y + mt + 12 * !!water + wob(x, i)]).filter(keep), botRow = rows[i + 1].map(([x, y]) => [x, y - mb - 12 * !!water - wob(x, i + 2.3)]).filter(keep);
-      if (water) { // carry the wobbly banks out to the screen edge instead of a straight line
-        const ty = rows[i][0][1] + mt + 12, by = rows[i + 1][rows[i + 1].length - 1][1] - mb - 12, ext = [];
+      let topRow = rows[i].map(([x, y]) => [x, y + mt + lift + wob(x, i)]).filter(keep), botRow = rows[i + 1].map(([x, y]) => [x, y - mb - lift - wob(x, i + 2.3)]).filter(keep);
+      { // carry the edges out to the screen edge instead of a straight line
+        const ty = rows[i][0][1] + mt + lift, by = rows[i + 1][rows[i + 1].length - 1][1] - mb - lift, ext = [];
         for (let x = topRow[0][0] - pk.dir * 6; pk.dir > 0 ? x > edge : x < edge; x -= pk.dir * 6) ext.push(x);
         // where a road bend sits beside the river mouth, let the water fill the corner and hug the bend
         const road = []; for (let L = 0; L <= pathLen; L += 5) road.push(pathEl.getPointAtLength(L));
@@ -1266,11 +1266,11 @@
       }
       const a = topRow[topRow.length - 1], b = botRow[0], cx = pk.xa + pk.dir * 2 * Math.max(0, pk.reach - 12);
       const t0 = topRow[0], bN = botRow[botRow.length - 1];
-      let d = (water ? `M${P([edge, t0[1]])} L` : "M") + topRow.map(P).join(" L");
+      let d = `M${P([edge, t0[1]])} L` + topRow.map(P).join(" L");
       // a round end: both banks leave level and meet in a smooth curve rather than a point
       const ck = (cx - (a[0] + b[0]) / 2) * 2 / 3;
       d += ` C${(a[0] + ck).toFixed(1)} ${a[1].toFixed(1)} ${(b[0] + ck).toFixed(1)} ${b[1].toFixed(1)} ${P(b)} L` + botRow.map(P).join(" L");
-      d += water ? ` L${P([edge, bN[1]])} Z` : ` C${(bN[0] - pk.dir * 40).toFixed(1)} ${bN[1].toFixed(1)} ${(t0[0] - pk.dir * 40).toFixed(1)} ${t0[1].toFixed(1)} ${P(t0)} Z`;
+      d += ` L${P([edge, bN[1]])} Z`;
       let hit;
       if (water) {
         el("path", { d, fill: "none", stroke: night ? "#2F3C62" : "#EADBAE", "stroke-width": 12, "stroke-linejoin": "round" }, g);
