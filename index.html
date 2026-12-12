@@ -1304,7 +1304,7 @@
       const big = take(18, 0);
       if (big) spots.push({ water, x: big.x, y: big.y });
       if (big && !water) used.push({ x: big.x, y: big.y - 25 }, { x: big.x, y: big.y - 50 });   // keep the cactus (and owl) clear
-      const n = water ? Math.max(2, Math.round(bb.width / 140)) : Math.max(9, Math.round(bb.width / 55));
+      const n = water ? Math.max(2, Math.round(bb.width / 140)) : Math.max(18, Math.round(bb.width / 28));
       const x0 = Math.max(bb.x, 8), cw = (Math.min(bb.x + bb.width, W - 8) - x0) / n;
       for (let k = 0, tries = 0; k < n && tries < n * 8; tries++) {
         // cliffs: one item per slice across the mesa so they spread out; water: anywhere
@@ -1318,7 +1318,7 @@
           if (!night && k % 2) { el("path", { d: "M0 0 m-7 0 a7 4.5 0 1 0 7 -4.5 L0 0 Z", fill: "#6BBF59" }, tg); }
           else el("path", { d: "M-9 0 Q-4.5 -3 0 0 Q4.5 3 9 0", stroke: night ? "rgba(255,243,214,.3)" : "rgba(255,255,255,.85)", "stroke-width": 1.8, fill: "none", "stroke-linecap": "round" }, tg);
         } else {
-          const kind = [1, 3, 2, 3, 0, 3][k % 6];
+          const kind = [3, 4, 1, 3, 2, 4, 3, 0, 4][k % 9];
           if (kind === 1) el("path", { d: "M-6 -2 L-1 1 L3 -1 L7 2", stroke: night ? "#2C2C48" : "#B08F66", "stroke-width": 1.6, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, tg);
           else if (kind === 2) { el("ellipse", { cx: -3, cy: 0, rx: 5.5, ry: 3.6, fill: night ? "#2A2A44" : "#A7876A" }, tg); el("ellipse", { cx: 4, cy: 1, rx: 3.4, ry: 2.5, fill: night ? "#24243C" : "#957659" }, tg); el("ellipse", { cx: -4.5, cy: -1.2, rx: 2, ry: 1, fill: "#fff", opacity: .25 }, tg); }
           else if (kind === 3) { // little mushrooms with different caps, sometimes in pairs
@@ -1329,6 +1329,19 @@
               el("circle", { cx: -2.2, cy: -7.6, r: 1, fill: dot }, m); el("circle", { cx: 1.8, cy: -8.6, r: .85, fill: dot }, m); };
             const c1 = caps[capN++ % caps.length];
             one(0, 1, c1); if (rnd() < .5) one(6.5, .7, rnd() < .5 ? c1 : caps[capN++ % caps.length]);
+          }
+          else if (kind === 4) { // small cacti: a tall one with an arm, or a round barrel cactus, some with a flower
+            const cc = night ? "#46685A" : "#5FA85A", rib = night ? "#3A5A4D" : "#4E9449", m = el("g", { opacity: night ? .8 : 1 }, tg);
+            if (capN++ % 2) {
+              el("path", { d: "M2 -9 L6 -9 Q8 -9 8 -12 L8 -16", stroke: cc, "stroke-width": 4, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, m);
+              el("rect", { x: -3.5, y: -22, width: 7, height: 22, rx: 3.5, fill: cc }, m);
+              el("path", { d: "M0 -19 L0 -2", stroke: rib, "stroke-width": 1, "stroke-linecap": "round" }, m);
+              if (!night && rnd() < .5) el("circle", { cx: 0, cy: -22.5, r: 2.2, fill: "#F58FA8" }, m);
+            } else {
+              el("ellipse", { cx: 0, cy: -6, rx: 7, ry: 6.5, fill: cc }, m);
+              el("path", { d: "M-3.5 -11 Q-4.5 -6 -3.5 -1 M0 -12.5 L0 0 M3.5 -11 Q4.5 -6 3.5 -1", stroke: rib, "stroke-width": 1, fill: "none", "stroke-linecap": "round" }, m);
+              if (!night) el("circle", { cx: 0, cy: -12.5, r: 2, fill: rnd() < .5 ? "#F6C445" : "#F58FA8" }, m);
+            }
           }
           else el("path", { d: "M-5 0 Q-6 -6 -9 -9 M0 0 Q0 -8 1 -12 M5 0 Q6 -5 9 -8", stroke: night ? "#56706A" : "#7DBE72", "stroke-width": 2, fill: "none", "stroke-linecap": "round" }, tg);
         }
