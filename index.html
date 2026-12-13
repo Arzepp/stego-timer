@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" id="vp" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Stego Timer">
@@ -17,7 +17,7 @@
   }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;overflow:hidden}
-  /* lock the screen: no pinch/double-tap zoom, no page scroll or rubber-band bounce */
+  /* hold the screen in place: pinch-zoom allowed, but no double-tap zoom, page scroll or rubber-band bounce */
   html,body{position:fixed; inset:0; width:100%; overscroll-behavior:none; touch-action:manipulation; -webkit-text-size-adjust:100%; text-size-adjust:100%}
   html{background:var(--bg)}
   body{
@@ -2202,23 +2202,39 @@
     inp.addEventListener("input", () => { inp.value = inp.value.replace(/\D/g, ""); });
     inp.addEventListener("keydown", e => { if (e.key === "Enter") { inp.blur(); $("setCustom").click(); } });
   });
-  // Screen lock: block pinch-zoom (iOS Safari ignores user-scalable=no), double-tap zoom and page scrolling,
-  // and snap back if the page ever ends up shifted (e.g. after the on-screen keyboard closes).
+  // Screen hold: pinch-zoom is allowed, but once zoomed (nearly) back out the view snaps back to fit the screen
+  // exactly. No double-tap zoom and no page dragging/bouncing at normal size.
   (() => {
-    const stop = e => e.preventDefault();
-    ["gesturestart", "gesturechange", "gestureend"].forEach(t => document.addEventListener(t, stop, { passive: false }));
-    document.addEventListener("dblclick", stop, { passive: false });
+    const vv = window.visualViewport, meta = $("vp"), base = meta.getAttribute("content");
+    const zoomed = () => vv && vv.scale > 1.01;
+    document.addEventListener("dblclick", e => e.preventDefault(), { passive: false });
     const sheet = $("sheet");
     document.addEventListener("touchmove", e => {
-      if (e.touches.length > 1) { e.preventDefault(); return; }               // pinch
+      if (e.touches.length > 1 || zoomed()) return;                             // pinching, or panning while zoomed in
       if (sheet && sheet.contains(e.target) && sheet.scrollHeight > sheet.clientHeight) return;  // let the settings panel scroll
       e.preventDefault();                                                       // no page drag / bounce
     }, { passive: false });
-    const snap = () => { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); };
-    window.addEventListener("scroll", snap);
-    document.addEventListener("focusout", () => setTimeout(snap, 50));
-    window.addEventListener("orientationchange", () => setTimeout(snap, 300));
-    if (window.visualViewport) visualViewport.addEventListener("resize", () => setTimeout(snap, 50));
+    let touching = 0, resetting = false, timer = 0;
+    const offset = () => window.scrollX || window.scrollY || (vv && (Math.abs(vv.offsetTop) > 0.5 || Math.abs(vv.offsetLeft) > 0.5));
+    const snap = () => {
+      if (touching || resetting) return;
+      const nearFit = !vv || vv.scale < 1.12;
+      if (!nearFit || !(offset() || (vv && vv.scale !== 1))) return;
+      // briefly cap the zoom at 1 so the browser drops back to exactly fit, then allow pinching again
+      resetting = true;
+      meta.setAttribute("content", base + ", maximum-scale=1");
+      window.scrollTo(0, 0);
+      setTimeout(() => { meta.setAttribute("content", base); window.scrollTo(0, 0); resetting = false; }, 350);
+    };
+    const later = (ms = 120) => { clearTimeout(timer); timer = setTimeout(snap, ms); };
+    document.addEventListener("touchstart", e => { touching = e.touches.length; }, { passive: true });
+    const lift = e => { touching = e.touches.length; if (!touching) later(); };
+    document.addEventListener("touchend", lift, { passive: true });
+    document.addEventListener("touchcancel", lift, { passive: true });
+    window.addEventListener("scroll", () => later());
+    document.addEventListener("focusout", () => later(80));
+    window.addEventListener("orientationchange", () => later(350));
+    if (vv) { vv.addEventListener("resize", () => later()); vv.addEventListener("scroll", () => later()); }
   })();
   $("sound").checked = settings.sound;
   $("sound").onchange = e => { settings.sound = e.target.checked; save(); };
