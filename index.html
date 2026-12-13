@@ -1261,51 +1261,136 @@
     yel: night ? "#8D7F55" : "#F6BE3C", yelD: night ? "#6E6345" : "#D99A1E", dark: night ? "#2B2B40" : "#4A4F57",
     tyre: night ? "#22223A" : "#3A3E45", hub: night ? "#55556E" : "#A9B0B8", glass: night ? "#3E4E72" : "#BFE6F5",
     dirt: night ? "#5A4A4E" : "#B98552", dirtL: night ? "#6A5858" : "#CF9C68", org: night ? "#8C5A44" : "#F28C38" });
+  const sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+  // daytime machines move; one shared frame loop, which stops by itself once the scene is rebuilt or gone
+  let siteAnims = [], siteRaf = 0;
+  const turn = sx => (sx < 0 ? -1 : 1) * (.45 + .55 * Math.abs(sx));   // a turning body never squashes to a sliver
+  function startSiteLoop() {
+    if (siteRaf) return;
+    const step = ts => {
+      siteAnims = siteAnims.filter(a => a.node.isConnected);
+      if (!siteAnims.length) { siteRaf = 0; return; }
+      if (pathActive()) siteAnims.forEach(a => a.f(ts / 1000));
+      siteRaf = requestAnimationFrame(step);
+    };
+    siteRaf = requestAnimationFrame(step);
+  }
   const SITE_ITEMS = {
-    crane(g, c, night) {   // tower crane with a girder on the hook
+    // Each machine returns pose(t): t is seconds; by day it is called every frame, at night once, parked.
+    crane(g, c, night) {   // tower crane: lifts a beam on one side, swivels round and sets it down on the other
       el("rect", { x: -16, y: -4, width: 32, height: 5, rx: 1.5, fill: c.dark }, g);
       el("rect", { x: -5, y: -72, width: 10, height: 70, fill: "none", stroke: c.yel, "stroke-width": 2.4 }, g);
       let z = ""; for (let y = -2; y > -72; y -= 10) z += `M-5 ${y} L5 ${y - 10} M5 ${y} L-5 ${y - 10} `;
       el("path", { d: z, stroke: c.yelD, "stroke-width": 1.2, fill: "none" }, g);
-      el("path", { d: "M-24 -72 L52 -72 M-24 -77 L36 -77 M-24 -72 L-24 -77 M0 -88 L-22 -77 M0 -88 L50 -72 M0 -88 L0 -72", stroke: c.yel, "stroke-width": 2.4, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
-      el("rect", { x: -28, y: -82, width: 11, height: 10, rx: 1.5, fill: c.dark }, g);
-      el("rect", { x: 3, y: -84, width: 11, height: 10, rx: 2, fill: c.yelD }, g);
-      el("rect", { x: 6, y: -82, width: 6, height: 5, rx: 1, fill: c.glass }, g);
-      el("path", { d: "M40 -72 L40 -44", stroke: c.dark, "stroke-width": 1.2 }, g);
-      el("path", { d: "M37 -44 L43 -44 L40 -40 Z", fill: c.dark }, g);
-      el("path", { d: "M37 -40 L40 -40 M28 -38 L52 -38", stroke: c.dark, "stroke-width": 1, "stroke-linecap": "round" }, g);
-      el("rect", { x: 26, y: -38, width: 28, height: 5, rx: 1, fill: c.org }, g);
-      if (night) { const l = el("circle", { class: "nightDot", cx: 0, cy: -90, r: 2.6, fill: "#FF6B5A" }, g); l.style.opacity = .9; el("circle", { cx: 52, cy: -73, r: 1.8, fill: "#FF6B5A", opacity: .8 }, g); }
+      const jib = el("g", {}, g);   // squashing it left-right through zero looks like it turning round
+      el("path", { d: "M-24 -72 L52 -72 M-24 -77 L36 -77 M-24 -72 L-24 -77 M0 -88 L-22 -77 M0 -88 L50 -72 M0 -88 L0 -72", stroke: c.yel, "stroke-width": 2.4, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, jib);
+      el("rect", { x: -28, y: -82, width: 11, height: 10, rx: 1.5, fill: c.dark }, jib);
+      el("rect", { x: 3, y: -84, width: 11, height: 10, rx: 2, fill: c.yelD }, jib);
+      el("rect", { x: 6, y: -82, width: 6, height: 5, rx: 1, fill: c.glass }, jib);
+      const cable = el("path", { stroke: c.dark, "stroke-width": 1.2 }, jib), hook = el("g", {}, jib);
+      el("path", { d: "M37 0 L43 0 L40 4 Z", fill: c.dark }, hook);
+      el("path", { d: "M40 4 L40 6 M31 6 L49 6", stroke: c.dark, "stroke-width": 1, "stroke-linecap": "round" }, hook);
+      el("rect", { x: 26, y: 6, width: 28, height: 5, rx: 1, fill: c.org }, hook);
+      if (night) { const l = el("circle", { class: "nightDot", cx: 0, cy: -90, r: 2.6, fill: "#FF6B5A" }, g); l.style.opacity = .9; el("circle", { cx: 52, cy: -73, r: 1.8, fill: "#FF6B5A", opacity: .8 }, jib); }
+      const DOWN = -12, UP = -46;   // hook height: beam resting on the ground, or lifted
+      return t => {
+        t %= 10;
+        let hy = UP, sx = 1;
+        if (t < 1.2) hy = UP + (DOWN - UP) * sm(t / 1.2);
+        else if (t < 2) hy = DOWN;
+        else if (t < 3.2) hy = DOWN + (UP - DOWN) * sm((t - 2) / 1.2);
+        else if (t < 5) sx = Math.cos(Math.PI * sm((t - 3.2) / 1.8));
+        else if (t < 6.2) { sx = -1; hy = UP + (DOWN - UP) * sm((t - 5) / 1.2); }
+        else if (t < 7) { sx = -1; hy = DOWN; }
+        else if (t < 8.2) { sx = -1; hy = DOWN + (UP - DOWN) * sm((t - 7) / 1.2); }
+        else sx = -Math.cos(Math.PI * sm((t - 8.2) / 1.8));
+        jib.setAttribute("transform", `scale(${sx.toFixed(3)} 1)`);
+        cable.setAttribute("d", `M40 -72 L40 ${hy.toFixed(1)}`);
+        hook.setAttribute("transform", `translate(0 ${hy.toFixed(1)})`);
+      };
     },
-    digger(g, c) {   // excavator scooping a dirt pile
-      el("path", { d: "M18 0 Q30 -14 44 0 Z", fill: c.dirt }, g);
-      el("path", { d: "M24 -5 Q31 -12 38 -5", stroke: c.dirtL, "stroke-width": 2, fill: "none", "stroke-linecap": "round" }, g);
-      el("rect", { x: -20, y: -8, width: 32, height: 8, rx: 4, fill: c.tyre }, g);
-      [-15, -6, 3, 8].forEach(x => el("circle", { cx: x, cy: -4, r: 2.2, fill: c.hub }, g));
-      el("rect", { x: -18, y: -20, width: 26, height: 12, rx: 2.5, fill: c.yel }, g);
-      el("rect", { x: -14, y: -32, width: 13, height: 13, rx: 2.5, fill: c.yel }, g);
-      el("rect", { x: -11.5, y: -29.5, width: 8, height: 7, rx: 1.2, fill: c.glass }, g);
-      el("path", { d: "M5 -16 L16 -34 L30 -18", stroke: c.yelD, "stroke-width": 5, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
-      el("path", { d: "M27 -20 L36 -14 L32 -7 L25 -11 Z", fill: c.dark }, g);
+    works(g, c) {    // bulldozer pushes a heap up beside the digger; the digger scoops it, swivels round and tips it on its pile
+      const heapD = "M-13 0 Q0 -14 13 0 Z", heap = (parent) => { const h = el("g", {}, parent); el("path", { d: heapD, fill: c.dirt }, h); el("path", { d: "M-6 -5 Q0 -10 6 -5", stroke: c.dirtL, "stroke-width": 2, fill: "none", "stroke-linecap": "round" }, h); return h; };
+      // the digger's own pile on its right
+      el("path", { d: "M20 0 Q34 -16 50 0 Z", fill: c.dirt }, g);
+      el("path", { d: "M27 -6 Q34 -12 42 -6", stroke: c.dirtL, "stroke-width": 2, fill: "none", "stroke-linecap": "round" }, g);
+      const bump = el("path", { d: "M28 -9 Q34 -17 40 -9 Z", fill: c.dirt }, g);
+      const pushed = heap(g);
+      // bulldozer, blade facing right
+      const dz = el("g", {}, g), dzb = el("g", { transform: "scale(-1 1)" }, dz);
+      el("rect", { x: -18, y: -8, width: 34, height: 8, rx: 4, fill: c.tyre }, dzb);
+      const dzw = [-13, -4, 5, 11].map(x => el("circle", { cx: x, cy: -4, r: 2.2, fill: c.hub }, dzb));
+      el("rect", { x: -16, y: -18, width: 30, height: 10, rx: 2, fill: c.yel }, dzb);
+      el("rect", { x: -2, y: -31, width: 14, height: 13, rx: 2.5, fill: c.yel }, dzb);
+      el("rect", { x: .5, y: -28.5, width: 9, height: 7, rx: 1.2, fill: c.glass }, dzb);
+      el("rect", { x: -12, y: -24, width: 3, height: 6, rx: 1, fill: c.dark }, dzb);
+      el("path", { d: "M-16 -12 L-22 -10", stroke: c.dark, "stroke-width": 2.4, "stroke-linecap": "round" }, dzb);
+      el("path", { d: "M-24 -18 Q-28 -9 -24 0 L-21 0 Q-24 -9 -21 -18 Z", fill: c.yelD }, dzb);
+      // digger: tracks stay put, the top (cab, body, arm) swivels
+      el("rect", { x: -16, y: -8, width: 32, height: 8, rx: 4, fill: c.tyre }, g);
+      [-11, -3, 5, 11].forEach(x => el("circle", { cx: x, cy: -4, r: 2.2, fill: c.hub }, g));
+      const top = el("g", {}, g);
+      el("rect", { x: -13, y: -20, width: 26, height: 12, rx: 2.5, fill: c.yel }, top);
+      el("rect", { x: -12, y: -32, width: 13, height: 13, rx: 2.5, fill: c.yel }, top);
+      el("rect", { x: -9.5, y: -29.5, width: 8, height: 7, rx: 1.2, fill: c.glass }, top);
+      const arm = el("path", { stroke: c.yelD, "stroke-width": 5, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, top);
+      const bucket = el("g", {}, top);
+      el("path", { d: "M-3 -5 L6 1 L2 8 L-5 4 Z", fill: c.dark }, bucket);
+      const load = el("path", { d: "M-4 2 Q0 -4 5 1 Z", fill: c.dirt }, bucket);
+      const fall = el("circle", { r: 3.5, fill: c.dirt }, top);
+      // arm poses: [elbow x, elbow y, bucket x, bucket y, bucket turn]
+      const HIGH = [16, -38, 28, -26, 0], DIG = [22, -30, 33, -9, -20], TIP = [18, -38, 30, -26, 100];
+      const mix = (p, q, e) => p.map((v, i) => v + (q[i] - v) * e);
+      return t => {
+        t %= 8;
+        // bulldozer: push (0-3), back up (3-4.5), wait while a new heap is tipped in front of it
+        const dx = t < 3 ? -112 + 40 * sm(t / 3) : t < 4.5 ? -72 - 40 * sm((t - 3) / 1.5) : -112;
+        dz.setAttribute("transform", `translate(${dx.toFixed(1)} 0)`);
+        dzw.forEach((w, i) => w.setAttribute("cy", (-4 + (t < 4.5 ? .5 * Math.sin(t * 14 + i) : 0)).toFixed(2)));
+        let hx = t < 3 ? dx + 36 : t < 6.5 ? -36 : -76, hs = t < 4.6 ? 1 : t < 5.2 ? 1 - sm((t - 4.6) / .6) : t < 6.5 ? 0 : t < 7.5 ? sm((t - 6.5) / 1) : 1;
+        pushed.setAttribute("transform", `translate(${hx.toFixed(1)} 0) scale(${hs.toFixed(3)})`);
+        // digger: turn to face the heap (3-4), dig (4-5), lift (5-5.8), turn back (5.8-6.8), tip (6.8-7.4), level the bucket (7.4-8)
+        let sx = 1, pose = HIGH, full = false, drop = -1;
+        if (t < 3) {}
+        else if (t < 4) sx = Math.cos(Math.PI * sm(t - 3));
+        else if (t < 5) { sx = -1; pose = mix(HIGH, DIG, sm(Math.min(1, (t - 4) / .7))); full = t > 4.8; }
+        else if (t < 5.8) { sx = -1; pose = mix(DIG, HIGH, sm((t - 5) / .8)); full = true; }
+        else if (t < 6.8) { sx = -Math.cos(Math.PI * sm(t - 5.8)); full = true; }
+        else if (t < 7.4) { const e = sm((t - 6.8) / .6); pose = mix(HIGH, TIP, e); full = e < .5; drop = e; }
+        else pose = mix(TIP, HIGH, sm((t - 7.4) / .6));
+        top.setAttribute("transform", `scale(${turn(sx).toFixed(3)} 1)`);
+        const [ex, ey, bx, by, br] = pose;
+        arm.setAttribute("d", `M6 -16 L${ex.toFixed(1)} ${ey.toFixed(1)} L${bx.toFixed(1)} ${by.toFixed(1)}`);
+        bucket.setAttribute("transform", `translate(${bx.toFixed(1)} ${by.toFixed(1)}) rotate(${br.toFixed(1)})`);
+        load.setAttribute("visibility", full ? "visible" : "hidden");
+        // dirt falls from the bucket onto the pile, which bumps up a little
+        if (drop >= .4) { const f = (drop - .4) / .6; fall.setAttribute("cx", 33); fall.setAttribute("cy", (-22 + f * 12).toFixed(1)); fall.setAttribute("visibility", "visible"); }
+        else fall.setAttribute("visibility", "hidden");
+        const bu = t >= 7.2 ? Math.max(0, 1 - (t - 7.2) / .8) : 0;
+        bump.setAttribute("transform", `translate(34 -9) scale(${(.6 + .4 * Math.sin(Math.PI * bu)).toFixed(3)}) translate(-34 9)`);
+      };
     },
-    dozer(g, c) {    // bulldozer pushing a little heap of dirt
-      el("path", { d: "M-36 0 Q-33 -10 -24 -6 L-24 0 Z", fill: c.dirt }, g);
-      el("rect", { x: -18, y: -8, width: 34, height: 8, rx: 4, fill: c.tyre }, g);
-      [-13, -4, 5, 11].forEach(x => el("circle", { cx: x, cy: -4, r: 2.2, fill: c.hub }, g));
-      el("rect", { x: -16, y: -18, width: 30, height: 10, rx: 2, fill: c.yel }, g);
-      el("rect", { x: -2, y: -31, width: 14, height: 13, rx: 2.5, fill: c.yel }, g);
-      el("rect", { x: .5, y: -28.5, width: 9, height: 7, rx: 1.2, fill: c.glass }, g);
-      el("rect", { x: -12, y: -24, width: 3, height: 6, rx: 1, fill: c.dark }, g);
-      el("path", { d: "M-16 -12 L-22 -10", stroke: c.dark, "stroke-width": 2.4, "stroke-linecap": "round" }, g);
-      el("path", { d: "M-24 -18 Q-28 -9 -24 0 L-21 0 Q-24 -9 -21 -18 Z", fill: c.yelD }, g);
-    },
-    truck(g, c) {    // dump truck with a load of dirt
-      el("rect", { x: -22, y: -14, width: 44, height: 7, rx: 2, fill: c.dark }, g);
-      el("path", { d: "M-24 -14 L-22 -27 L6 -27 L8 -14 Z", fill: c.org }, g);
-      el("path", { d: "M-20 -27 Q-10 -36 4 -27 Z", fill: c.dirt }, g);
-      el("path", { d: "M10 -14 L10 -27 L18 -27 L23 -19 L23 -14 Z", fill: c.yel }, g);
-      el("path", { d: "M12.5 -25 L17 -25 L20.5 -19.5 L12.5 -19.5 Z", fill: c.glass }, g);
-      [-14, 15].forEach(x => { el("circle", { cx: x, cy: -5, r: 5.5, fill: c.tyre }, g); el("circle", { cx: x, cy: -5, r: 2.2, fill: c.hub }, g); });
+    truck(g, c, night, off) {    // dump truck: drives in from off the screen, turns round and drives back off again
+      const tr = el("g", {}, g), body = el("g", {}, tr);
+      el("rect", { x: -22, y: -14, width: 44, height: 7, rx: 2, fill: c.dark }, body);
+      el("path", { d: "M-24 -14 L-22 -27 L6 -27 L8 -14 Z", fill: c.org }, body);
+      el("path", { d: "M-20 -27 Q-10 -36 4 -27 Z", fill: c.dirt }, body);
+      el("path", { d: "M10 -14 L10 -27 L18 -27 L23 -19 L23 -14 Z", fill: c.yel }, body);
+      el("path", { d: "M12.5 -25 L17 -25 L20.5 -19.5 L12.5 -19.5 Z", fill: c.glass }, body);
+      const spokes = [-14, 15].map(x => { el("circle", { cx: x, cy: -5, r: 5.5, fill: c.tyre }, body); el("circle", { cx: x, cy: -5, r: 2.2, fill: c.hub }, body);
+        return el("path", { d: `M${x - 3.6} -5 L${x + 3.6} -5`, stroke: c.hub, "stroke-width": 1.2, "stroke-linecap": "round" }, body); });
+      return t => {
+        t %= 9;
+        // front lane in (0-3.5), U-turn (3.5-4.5), back lane out (4.5-8), out of sight (8-9)
+        let x = 0, y = 0, sc = 1, sx = 1, moving = true;
+        if (t < 3.5) x = off * (1 - sm(t / 3.5));
+        else if (t < 4.5) { const e = sm(t - 3.5); sx = Math.cos(Math.PI * e); y = -9 * e; sc = 1 - .15 * e; }
+        else if (t < 8) { sx = -1; y = -9; sc = .85; x = off * sm((t - 4.5) / 3.5); }
+        else { x = off; moving = false; }
+        tr.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(sc * turn(sx)).toFixed(3)} ${sc.toFixed(3)})`);
+        body.setAttribute("transform", `translate(0 ${moving ? (.5 * Math.sin(t * 17)).toFixed(2) : 0})`);
+        spokes.forEach((sp, i) => sp.setAttribute("transform", `rotate(${(t * 360 * (sx < 0 ? -1 : 1)).toFixed(0)} ${i ? 15 : -14} -5)`));
+      };
     },
     cones(g, c, night) {
       [[-8, 1], [6, .8]].forEach(([x, s]) => { const m = el("g", { transform: `translate(${x} 0) scale(${s})` }, g);
@@ -1401,28 +1486,34 @@
       const take = (minR, gap) => { const c = cand.find(c => c.r >= minR && used.every(u => (u.x - c.x) ** 2 + (u.y - c.y) ** 2 > gap * gap)); if (c) used.push(c); return c; };
       if (site) {
         // machines spread across the site, left to right, each in the roomiest spot of its own slice and sat on the ground
-        const order = ["barrier", "digger", "crane", "truck", "dozer", "cones"], c = SITE(night);
-        const lo = Math.max(bb.x, 14), hi = Math.min(bb.x + bb.width, W - 14), n = Math.max(3, Math.min(order.length, Math.floor((hi - lo) / 62)));
-        const pick = n >= 6 ? order : n === 5 ? ["digger", "cones", "crane", "truck", "dozer"] : n === 4 ? ["digger", "crane", "truck", "dozer"] : ["digger", "crane", "dozer"];
-        const sw = (hi - lo) / pick.length;
+        const c = SITE(night), lo = Math.max(bb.x, 14), hi = Math.min(bb.x + bb.width, W - 14), room = hi - lo;
+        // the truck goes on the side that runs off the screen, so it can drive away and come back
+        let pick = room < 250 ? ["truck", "works", "crane"] : room < 600 ? ["truck", "works", "crane", "cones"] : ["truck", "works", "cones", "crane", "barrier"];
         // [left, right, height] of each machine around where it stands
-        const size = { crane: [-28, 54, 92], digger: [-20, 44, 36], dozer: [-36, 16, 32], truck: [-24, 23, 34], cones: [-14, 10, 15], barrier: [-16, 16, 20] };
+        const size = { crane: [-54, 56, 92], works: [-130, 50, 42], truck: [-50, 40, 45], cones: [-14, 10, 15], barrier: [-16, 16, 20] };
+        const total = pick.reduce((p, k) => p + size[k][1] - size[k][0], 0), slots = []; let sx0 = lo;
+        pick.forEach(k => { const w = room * (size[k][1] - size[k][0]) / total; slots.push([sx0, sx0 + w]); sx0 += w; });
+        const moving = !night && !matchMedia("(prefers-reduced-motion: reduce)").matches;
         // the tallest open column of ground near the middle of each slice: stand the machine on its bottom edge, shrunk to fit, never overlapping its neighbour
         const column = x => { const ys = []; for (let y = bb.y; y <= bb.y + bb.height; y += 2) if (inside(x, y)) ys.push(y); return ys.length ? [ys[0], ys[ys.length - 1]] : null; };
         let prevRight = -Infinity;
         pick.forEach((kind, k) => {
-          const [l, r, h] = size[kind], mid = lo + sw * (k + .5);
+          const [l, r, h] = size[kind], [s0, s1] = slots[k], mid = (s0 + s1) / 2;
           let best = null;
-          for (let x = lo + sw * k; x <= lo + sw * (k + 1); x += 4) {
+          for (let x = s0 - l * .3; x <= s1 - r * .3; x += 4) {
             const col = column(x); if (!col) continue;
-            const gy = col[1] - 7, sc = Math.min(1, (gy - col[0] - 6) / h, sw * 1.1 / (r - l));
+            const gy = col[1] - 7, sc = Math.min(1, (gy - col[0] - 6) / h, (s1 - s0) * 1.1 / (r - l));
             if (sc < .35 || x + l * sc < prevRight + 4) continue;
             const score = sc * 100 - Math.abs(x - mid) * .15;
             if (!best || score > best.score) best = { x, gy, sc, score };
           }
           if (!best) return;
           prevRight = best.x + r * best.sc;
-          SITE_ITEMS[kind](el("g", { transform: `translate(${best.x.toFixed(1)} ${best.gy.toFixed(1)}) scale(${best.sc.toFixed(2)})` }, g), c, night);
+          const node = el("g", { transform: `translate(${best.x.toFixed(1)} ${best.gy.toFixed(1)}) scale(${best.sc.toFixed(2)})` }, g);
+          const pose = SITE_ITEMS[kind](node, c, night, (-70 - best.x) / best.sc);
+          if (!pose) return;
+          if (moving) { siteAnims.push({ node, f: pose }); startSiteLoop(); }
+          else pose({ crane: 1.5, works: 0, truck: 3.5 }[kind]);   // parked for the night
         });
         return;
       }
