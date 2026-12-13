@@ -1124,14 +1124,20 @@
       else fabric(place(g, 0, -24, .8));
       if (!preview) dreamBubble(g, 0, 0, [[24, -56, 3], [30, -48, 2]]);
     },
-    rock(g, kind, C, preview) {
-      el("path", { d: "M-74 0 C-78 -22 -62 -40 -34 -44 C-8 -48 28 -48 46 -40 C64 -32 70 -14 66 0 Z", fill: "#9AA3AD" }, g);
-      el("path", { d: "M20 -46 C40 -44 58 -34 64 -20 C68 -10 66 -4 66 0 L30 0 C40 -14 38 -32 20 -46 Z", fill: "#87909B" }, g);
-      el("ellipse", { cx: -44, cy: -28, rx: 10, ry: 4.5, fill: "#B3BBC4", transform: "rotate(-25 -44 -28)" }, g);
-      el("ellipse", { cx: -56, cy: -14, rx: 5, ry: 3, fill: "#B3BBC4" }, g);
-      el("path", { d: "M-70 0 L-66 -7 L-63 0 M58 0 L61 -8 L64 0 M-30 0 L-28 -5 L-25 0", stroke: "#5DBB63", "stroke-width": 2, fill: "none", "stroke-linecap": "round" }, g);
-      if (kind) sleeper(place(g, -4, -45, .72), kind, C, { blanket: "#5DBB63", leaf: true, dots: false, fold: false, pillow: "#A8D59A" });
-      if (!preview) dreamBubble(g, 118, 20, [[60, -66, 2.5], [67, -73, 3.5]]);
+    pillow(g, kind, C, preview) {   // a big squashy floor pillow with puffy corners and a button in the middle
+      const P = "#C9B6F2", PD = "#A88FE0", PL = "#E6DCFB";
+      el("ellipse", { cx: -4, cy: 0, rx: 72, ry: 5, fill: "#000", opacity: .2 }, g);
+      const body = "M-72 -4 C-88 -24 -82 -52 -66 -58 C-34 -68 26 -68 58 -58 C74 -52 80 -24 64 -4 C30 6 -38 6 -72 -4 Z";
+      el("path", { d: body, fill: P }, g);
+      el("path", { d: "M-80 -26 C-82 -12 -76 -6 -72 -4 C-38 6 30 6 64 -4 C70 -8 74 -14 74 -26 C60 -12 -66 -12 -80 -26 Z", fill: PD, opacity: .55 }, g);   // shade underneath
+      el("path", { d: "M-60 -52 C-30 -60 22 -60 50 -52", stroke: PL, "stroke-width": 6, fill: "none", "stroke-linecap": "round" }, g);   // soft shine on top
+      // puffy dimples pulled in by a button, like a big floor cushion
+      el("path", { d: "M-4 -32 Q-30 -40 -56 -34 M-4 -32 Q22 -40 48 -34 M-4 -32 Q-30 -22 -56 -20 M-4 -32 Q22 -22 48 -20", stroke: PD, "stroke-width": 1.6, fill: "none", "stroke-linecap": "round", opacity: .8 }, g);
+      el("circle", { cx: -4, cy: -32, r: 4, fill: PD }, g); el("circle", { cx: -5, cy: -33, r: 1.4, fill: PL }, g);
+      // little tassels at the corners
+      [[-70, -56, -1], [62, -56, 1], [-76, -8, -1], [68, -8, 1]].forEach(([x, y, d]) => el("path", { d: `M${x} ${y} q${d * 7} 2 ${d * 9} 8 q${-d * 5} 1 ${-d * 9} -8 Z`, fill: "#F2B544" }, g));
+      if (kind) sleeper(place(g, -4, -58, .72), kind, C, { blanket: "#F29BB0", dots: false, fold: false, pillow: "#fff" });
+      if (!preview) dreamBubble(g, 118, 8, [[60, -80, 2.5], [67, -87, 3.5]]);
     }
   };
   let lastSpot = "";
