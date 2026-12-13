@@ -291,7 +291,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 38</div>
+    <div id="ver">version 39</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -1306,6 +1306,32 @@
     };
     siteRaf = requestAnimationFrame(step);
   }
+  // A loop just inside a shape's edge (a fence or a shore) for something to drive or sail round. Along the top edge
+  // it keeps `tall` px in, so the whole vehicle stays inside; along the bottom edge `low` px. Corners are smoothed.
+  function laneOf(shape, inside, tall, low = 9, R = 14) {
+    const ol = shape.getTotalLength(), raw = [];
+    for (let L = 0; L < ol; L += 4) {
+      const a = shape.getPointAtLength(L), b = shape.getPointAtLength((L + 2) % ol);
+      let tx = b.x - a.x, ty = b.y - a.y; const m = Math.hypot(tx, ty) || 1; tx /= m; ty /= m;
+      let nx = -ty, ny = tx; if (!inside(a.x + nx * 4, a.y + ny * 4)) { nx = -nx; ny = -ny; }
+      const ins = low + (tall - low + 6) * Math.max(0, ny);   // pointing down = top edge: room for the height
+      raw.push([a.x + nx * ins, a.y + ny * ins]);
+    }
+    const M = raw.length, pts = [];
+    for (let j = 0; j < M; j++) { let sx = 0, sy = 0; for (let k = -R; k <= R; k++) { const [x, y] = raw[(j + k + M) % M]; sx += x; sy += y; } pts.push({ x: sx / (2 * R + 1), y: sy / (2 * R + 1) }); }
+    let len = 0;
+    pts.forEach((p, j) => { const q = pts[(j + 1) % M], dx = q.x - p.x, dy = q.y - p.y, m = Math.hypot(dx, dy) || 1; p.d = len; len += m; p.tx = dx / m; p.ty = dy / m; });
+    return { pts, len };
+  }
+  // where along a lane, distance d: position and heading
+  const laneAt = (pts, len, d, at = 0) => {
+    const N = pts.length; d = ((d % len) + len) % len;
+    while (at > 0 && pts[at].d > d) at--;
+    while (at < N - 1 && pts[at + 1].d <= d) at++;
+    const p = pts[at], q = pts[(at + 1) % N], u = q.d > p.d ? (d - p.d) / (q.d - p.d) : 0;
+    return { at, p, x: p.x + (q.x - p.x) * u, y: p.y + (q.y - p.y) * u, tx: p.tx + (q.tx - p.tx) * u, ty: p.ty + (q.ty - p.ty) * u };
+  };
+  const truckSpeed = len => Math.max(45, len / 25);   // px a second: a lap takes 25 s on wide screens, slower on narrow ones
   const SITE_ITEMS = {
     // Each machine returns pose(t): t is seconds; by day it is called every frame, at night once, parked.
     crane(g, c, night) {   // tower crane: lifts a beam on one side, swivels round and sets it down on the other
@@ -1410,14 +1436,10 @@
       el("path", { d: "M12.5 -25 L17 -25 L20.5 -19.5 L12.5 -19.5 Z", fill: c.glass }, body);
       const spokes = [-14, 15].map(x => { el("circle", { cx: x, cy: -5, r: 5.5, fill: c.tyre }, body); el("circle", { cx: x, cy: -5, r: 2.2, fill: c.hub }, body);
         return el("path", { d: `M${x - 3.6} -5 L${x + 3.6} -5`, stroke: c.hub, "stroke-width": 1.2, "stroke-linecap": "round" }, body); });
-      const { pts, len, sc, back, front } = lane, N = pts.length, period = len / Math.max(45, len / 25);   // a loop takes 25 s on wide screens, slower on narrow ones
+      const { pts, len, sc, back, front } = lane, period = len / truckSpeed(len);
       let at = 0, wasBack = null;
       return t => {
-        const d = (t % period) / period * len;
-        while (at > 0 && pts[at].d > d) at--;
-        while (at < N - 1 && pts[at + 1].d <= d) at++;
-        const p = pts[at], q = pts[(at + 1) % N], u = q.d > p.d ? (d - p.d) / (q.d - p.d) : 0;
-        const x = p.x + (q.x - p.x) * u, y = p.y + (q.y - p.y) * u, tx = p.tx + (q.tx - p.tx) * u, ty = p.ty + (q.ty - p.ty) * u;
+        const w = laneAt(pts, len, (t % period) / period * len, at), { p, x, y, tx, ty } = w; at = w.at;
         // facing the way it drives: turns round (squashes and flips) on the bends, tilts a little on slopes
         const tilt = Math.abs(tx) > .3 ? Math.max(-8, Math.min(8, Math.atan2(ty * Math.sign(tx), Math.abs(tx)) * 180 / Math.PI)) : 0;
         tr.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${tilt.toFixed(1)}) scale(${(sc * turn(tx)).toFixed(3)} ${sc.toFixed(3)})`);
@@ -1440,10 +1462,35 @@
       if (night) el("circle", { class: "nightDot", cx: -12, cy: -19, r: 1.8, fill: "#FFC857" }, g);
     }
   };
+  // A green-and-cream harbour ferry, side on, waterline at (0,0), facing right. Double-ended, so it can turn either way.
+  function drawFerry(g) {   // colours after a Sydney harbour ferry: green hull and roof, yellow decks
+    const GR = "#1E8A4C", GRD = "#156B3A", YL = "#F6C93C", YLL = "#FBE08A", WIN = "#2F4F5E";
+    const wake = el("g", {}, g);
+    [[-34, -1, 10], [-40, 2, 14], [-37, -4, 7]].forEach(([x, y, w]) => el("path", { d: `M${x} ${y} q${-w / 2} -2.5 ${-w} 0`, stroke: "#fff", "stroke-width": 1.8, fill: "none", "stroke-linecap": "round" }, wake));
+    const boat = el("g", {}, g);
+    el("path", { d: "M-34 -11 L34 -11 L30 0 L-30 0 Z", fill: GR }, boat);
+    el("path", { d: "M-31 -3 L31 -3", stroke: GRD, "stroke-width": 2 }, boat);
+    el("rect", { x: -34, y: -12.5, width: 68, height: 2, rx: 1, fill: "#fff" }, boat);
+    // lower deck: yellow, with a green band of windows
+    el("rect", { x: -28, y: -23, width: 56, height: 10.5, rx: 2, fill: YL }, boat);
+    el("rect", { x: -26, y: -21, width: 52, height: 5.5, rx: 1, fill: GR }, boat);
+    for (let k = 0; k < 9; k++) el("rect", { x: -24.5 + k * 5.6, y: -20.2, width: 3.6, height: 3.8, rx: .7, fill: WIN }, boat);
+    el("rect", { x: -29, y: -24.5, width: 58, height: 2, rx: 1, fill: YLL }, boat);
+    // upper deck: yellow, wheelhouses at both ends, green roof
+    el("rect", { x: -18, y: -32, width: 36, height: 8, rx: 1.5, fill: YL }, boat);
+    for (let k = 0; k < 5; k++) el("rect", { x: -13 + k * 5.6, y: -30.3, width: 3.6, height: 3.6, rx: .7, fill: WIN }, boat);
+    el("rect", { x: -13, y: -37.5, width: 26, height: 6, rx: 1.5, fill: YLL }, boat);
+    [-12, 4].forEach(x => el("rect", { x, y: -36.5, width: 8, height: 3, rx: .6, fill: WIN }, boat));
+    el("rect", { x: -15, y: -39.5, width: 30, height: 2.6, rx: 1.2, fill: GR }, boat);
+    el("path", { d: "M0 -39 L0 -47", stroke: GRD, "stroke-width": 1.4, "stroke-linecap": "round" }, boat);
+    el("path", { d: "M0 -47 L6 -45 L0 -43 Z", fill: YL }, boat);
+    el("path", { d: "M30 -1 q4 -1 7 1", stroke: "#fff", "stroke-width": 1.6, fill: "none", "stroke-linecap": "round" }, boat);   // little bow wave
+    return { wake, boat };
+  }
   // Water and small cliffs fill the spaces between the rows, so the road has a reason to wind around them.
   function buildTerrain(g, W, night, rows, pockets, rnd) {
     const shapes = [], spots = [];
-    let capN = 0;
+    let capN = 0, siteTruckSpeed = 0;
     const P = ([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`;
     // the lowest lake becomes a construction site, when there is more than one lake on the screen
     const siteAt = pockets.length >= 3 ? (pockets.length - 1) - ((pockets.length - 1) % 2) : -1;
@@ -1556,27 +1603,15 @@
           else pose({ crane: 1.5, works: 0 }[kind]);   // parked for the night
         });
         { // the truck's lane: the fence line pulled in, far enough at the top that the whole truck stays on the site
-          const ol = hit.getTotalLength(), sc = truckSc, tall = 34 * sc + 6;
-          let raw = [];
-          for (let L = 0; L < ol; L += 4) {
-            const a = hit.getPointAtLength(L), b = hit.getPointAtLength((L + 2) % ol);
-            let tx = b.x - a.x, ty = b.y - a.y; const m = Math.hypot(tx, ty) || 1; tx /= m; ty /= m;
-            let nx = -ty, ny = tx; if (!inside(a.x + nx * 4, a.y + ny * 4)) { nx = -nx; ny = -ny; }
-            const ins = 9 + (tall - 3) * Math.max(0, ny);   // pointing down = top fence: room for the truck's height
-            raw.push([a.x + nx * ins, a.y + ny * ins]);
-          }
-          const M = raw.length, R = 14, pts = [];   // smooth the corners into gentle bends
-          for (let j = 0; j < M; j++) { let sx = 0, sy = 0; for (let k = -R; k <= R; k++) { const [x, y] = raw[(j + k + M) % M]; sx += x; sy += y; } pts.push({ x: sx / (2 * R + 1), y: sy / (2 * R + 1) }); }
-          let len = 0;
-          pts.forEach((p, j) => { const q = pts[(j + 1) % M], dx = q.x - p.x, dy = q.y - p.y, m = Math.hypot(dx, dy) || 1;
-            p.d = len; len += m; p.tx = dx / m; p.ty = dy / m;
-            const col = column(Math.max(lo, Math.min(hi, p.x))); p.back = col ? p.y < (col[0] + col[1]) / 2 : false; });
+          const sc = truckSc, { pts, len } = laneOf(hit, inside, 34 * sc + 6);
+          pts.forEach(p => { const col = column(Math.max(lo, Math.min(hi, p.x))); p.back = col ? p.y < (col[0] + col[1]) / 2 : false; });
+          siteTruckSpeed = truckSpeed(len);
           const tg = el("g", {}, frontG), drive = SITE_ITEMS.truck(tg, c, night, { pts, len, sc, back: backG, front: frontG });
           if (moving) { siteAnims.push({ node: machines, f: drive }); startSiteLoop(); }
           else { // parked on the near side, in a gap between the machines
             const hit2 = x => spans.reduce((o, [a, b]) => o + Math.max(0, Math.min(b, x + 26 * sc) - Math.max(a, x - 26 * sc)), 0);
             const j = pts.reduce((bj, p, j) => !p.back && p.x > lo + 20 && p.x < hi - 20 && Math.abs(p.tx) > .8 && (bj < 0 || hit2(p.x) < hit2(pts[bj].x) || (hit2(p.x) === hit2(pts[bj].x) && p.y > pts[bj].y)) ? j : bj, -1);
-            drive(j < 0 ? 0 : pts[j].d / len * (len / Math.max(45, len / 25)));
+            drive(j < 0 ? 0 : pts[j].d / truckSpeed(len));
           }
         }
         return;
@@ -1624,6 +1659,49 @@
             }
           }
           else el("path", { d: "M-5 0 Q-6 -6 -9 -9 M0 0 Q0 -8 1 -12 M5 0 Q6 -5 9 -8", stroke: night ? "#56706A" : "#7DBE72", "stroke-width": 2, fill: "none", "stroke-linecap": "round" }, tg);
+        }
+      }
+      // by day a ferry sails round the lake, just inside the shore and partly off the screen, at a third of the truck's speed (a lap fits inside a minute)
+      if (water && !night) {
+        const hs = []; for (let x = Math.max(bb.x, 14); x < Math.min(bb.x + bb.width, W - 14); x += 10) { const ys = []; for (let y = bb.y; y <= bb.y + bb.height; y += 3) if (inside(x, y)) ys.push(y); if (ys.length) hs.push(ys[ys.length - 1] - ys[0]); }
+        hs.sort((p, q) => p - q);
+        const sc = Math.max(.5, Math.min(.95, (hs[hs.length >> 1] || 80) / 95)), lane = laneOf(hit, inside, 42 * sc, 8), pts = lane.pts;
+        // the ferry is long: where the shore curves, nudge its path out into open water until the whole hull (and cabin) is on the water
+        const hw = 34 * sc, tall = 44 * sc;
+        const nudge = () => pts.forEach(p => {
+          if (p.x + hw < 0) return;   // out of sight anyway
+          const ys = []; for (let y = bb.y; y <= bb.y + bb.height; y += 2) if (inside(Math.max(-30, p.x), y)) ys.push(y);
+          const mid = ys.length ? (ys[0] + ys[ys.length - 1]) / 2 : p.y;
+          for (let k = 0; k < 60; k++) {
+            // hull bottom and cabin corners, at the ends, the quarters, the middle, and the screen edge; only what is on the screen matters
+            const xs = [-hw, -hw / 2, 0, hw / 2, hw].map(dx => p.x + dx).concat(p.x - hw < 0 && p.x + hw > 0 ? [0] : []).filter(x => x >= 0);
+            if (xs.every(x => inside(x, p.y + 2)) && [p.x - hw * .8, p.x + hw * .8].filter(x => x >= 0).every(x => inside(x, p.y - tall * .6))) break;
+            p.y += p.y < mid ? 1 : -1;
+          }
+        });
+        nudge();
+        { // re-smooth gently and re-measure
+          const M = pts.length, sm = pts.map((_, j) => { let y = 0; for (let k = -6; k <= 6; k++) y += pts[(j + k + M) % M].y; return y / 13; });
+          pts.forEach((p, j) => { p.y = sm[j]; });
+          nudge();   // smoothing can pull it back toward the shore
+          lane.len = 0;
+          pts.forEach((p, j) => { const q = pts[(j + 1) % M], dx = q.x - p.x, dy = q.y - p.y, m = Math.hypot(dx, dy) || 1; p.d = lane.len; lane.len += m; p.tx = dx / m; p.ty = dy / m; });
+        }
+        const len = lane.len;
+        const fg = el("g", {}, g), { wake, boat } = drawFerry(fg);
+        // once a minute it comes in from off the screen, sails one lap and goes off again
+        let at = 0;
+        const d0 = pts.reduce((m, p) => p.x < m.x ? p : m, pts[0]).d, lapT = () => Math.min(56, len / ((siteTruckSpeed || truckSpeed(len)) / 3));
+        const sail = t => {
+          const T = lapT(), k = t % 60, d = k < T ? d0 + len * k / T : d0, w = laneAt(pts, len, d, at); at = w.at;
+          fg.setAttribute("transform", `translate(${w.x.toFixed(1)} ${w.y.toFixed(1)}) scale(${(sc * turn(w.tx)).toFixed(3)} ${sc.toFixed(3)})`);
+          boat.setAttribute("transform", `translate(0 ${(.7 * Math.sin(t * 2.2)).toFixed(2)}) rotate(${(.8 * Math.sin(t * 1.7)).toFixed(2)})`);
+          wake.setAttribute("opacity", (.55 + .35 * Math.sin(t * 3)).toFixed(2));
+        };
+        if (!matchMedia("(prefers-reduced-motion: reduce)").matches) { siteAnims.push({ node: fg, f: sail }); startSiteLoop(); }
+        else { // still: moored on the near shore, near the middle
+          const j = pts.reduce((bj, p, j) => p.tx < -.8 && (bj < 0 || Math.abs(p.x - W / 2) < Math.abs(pts[bj].x - W / 2)) ? j : bj, -1);
+          sail(j < 0 ? 0 : ((pts[j].d - d0 + len) % len) / len * lapT());
         }
       }
     });
