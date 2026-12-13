@@ -1656,7 +1656,7 @@
           else el("path", { d: "M-5 0 Q-6 -6 -9 -9 M0 0 Q0 -8 1 -12 M5 0 Q6 -5 9 -8", stroke: night ? "#56706A" : "#7DBE72", "stroke-width": 2, fill: "none", "stroke-linecap": "round" }, tg);
         }
       }
-      // by day a ferry sails round the lake, just inside the shore and partly off the screen, at half the truck's speed
+      // by day a ferry sails round the lake, just inside the shore and partly off the screen, at a third of the truck's speed
       if (water && !night) {
         const hs = []; for (let x = Math.max(bb.x, 14); x < Math.min(bb.x + bb.width, W - 14); x += 10) { const ys = []; for (let y = bb.y; y <= bb.y + bb.height; y += 3) if (inside(x, y)) ys.push(y); if (ys.length) hs.push(ys[ys.length - 1] - ys[0]); }
         hs.sort((p, q) => p - q);
@@ -1664,7 +1664,7 @@
         const fg = el("g", {}, g), { wake, boat } = drawFerry(fg);
         let at = 0;
         const sail = t => {
-          const speed = (siteTruckSpeed || truckSpeed(len)) / 2, w = laneAt(pts, len, t * speed, at); at = w.at;
+          const speed = (siteTruckSpeed || truckSpeed(len)) / 3, w = laneAt(pts, len, t * speed, at); at = w.at;
           fg.setAttribute("transform", `translate(${w.x.toFixed(1)} ${w.y.toFixed(1)}) scale(${(sc * turn(w.tx)).toFixed(3)} ${sc.toFixed(3)})`);
           boat.setAttribute("transform", `translate(0 ${(.7 * Math.sin(t * 2.2)).toFixed(2)}) rotate(${(.8 * Math.sin(t * 1.7)).toFixed(2)})`);
           wake.setAttribute("opacity", (.55 + .35 * Math.sin(t * 3)).toFixed(2));
@@ -1672,7 +1672,7 @@
         if (!matchMedia("(prefers-reduced-motion: reduce)").matches) { siteAnims.push({ node: fg, f: sail }); startSiteLoop(); }
         else { // still: moored on the near shore, near the middle
           const j = pts.reduce((bj, p, j) => p.ty * 0 === 0 && p.tx < -.8 && (bj < 0 || Math.abs(p.x - W / 2) < Math.abs(pts[bj].x - W / 2)) ? j : bj, -1);
-          sail(j < 0 ? 0 : pts[j].d / ((siteTruckSpeed || truckSpeed(len)) / 2));
+          sail(j < 0 ? 0 : pts[j].d / ((siteTruckSpeed || truckSpeed(len)) / 3));
         }
       }
     });
