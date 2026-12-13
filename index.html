@@ -24,12 +24,12 @@
     background:var(--bg); color:var(--ink);
     font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
     display:flex; flex-direction:column; align-items:center;
-    padding: max(26px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+    padding: max(26px, var(--sat)) 16px max(20px, var(--sab));
     transition: background .3s;
     -webkit-tap-highlight-color: transparent;
   }
   h1{font-size:1.15rem; margin:4px 0 0; letter-spacing:.02em; opacity:.8; font-weight:800}
-  #stage{width:min(94vw, 64vh, 500px); aspect-ratio:1; margin:2px 0 0}
+  #stage{width:min(calc(var(--vw) * 94), calc(var(--vh) * 64), 500px); aspect-ratio:1; margin:2px 0 0}
   svg{width:100%; height:100%; display:block; overflow:visible}
 
   /* dinosaur colours */
@@ -76,7 +76,7 @@
   .row.left{justify-content:flex-start}
   /* corner hold button: gear when idle, pause while running */
   /* hold buttons: gear top-right (always), pause top-left (only while running) */
-  .holdBtn{position:absolute; top:max(10px, env(safe-area-inset-top)); width:64px; height:64px; padding:0; border-radius:50%;
+  .holdBtn{position:absolute; top:max(10px, var(--sat)); width:64px; height:64px; padding:0; border-radius:50%;
     background:transparent; color:var(--ink); opacity:.5; z-index:20; touch-action:none; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none}
   #corner{right:8px}
   #pauseBtn{left:8px; display:none}
@@ -92,9 +92,9 @@
   /* no colour and hidden while closed, so iOS never tints the status bar from it */
   #sheetBack{position:absolute; inset:0; background:transparent; visibility:hidden; pointer-events:none; transition:background .25s, visibility 0s .25s; z-index:30}
   #sheetBack.open{background:rgba(0,0,0,.35); visibility:visible; pointer-events:auto; transition:background .25s}
-  #sheet{position:absolute; left:50%; bottom:0; width:min(100vw, 520px); max-height:86vh; overflow-y:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y; overscroll-behavior:contain;
+  #sheet{position:absolute; left:50%; bottom:0; width:min(calc(var(--vw) * 100), 520px); max-height:calc(var(--vh) * 86); overflow-y:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y; overscroll-behavior:contain;
     transform:translate(-50%, 105%); visibility:hidden; transition:transform .3s cubic-bezier(.2,.8,.2,1), visibility 0s .3s; z-index:31; color:#1F2A33;
-    background:#F7F5F0; border-radius:24px 24px 0 0; padding:6px 18px max(18px, env(safe-area-inset-bottom))}
+    background:#F7F5F0; border-radius:24px 24px 0 0; padding:6px 18px max(18px, var(--sab))}
   #sheet.open{transform:translate(-50%, 0); visibility:visible; transition:transform .3s cubic-bezier(.2,.8,.2,1)}
   .sheetHead{display:flex; align-items:center; justify-content:space-between; font-weight:800; font-size:1.05rem; padding:10px 0 6px; position:sticky; top:0; background:#F7F5F0; z-index:1}
   #closeSheet{background:#1F2A33; color:#fff; padding:8px 18px}
@@ -169,7 +169,7 @@
   #pathSvg{display:none; position:absolute; inset:0; width:100%; height:100%; z-index:1}
   .pathMode #pathSvg{display:block}
   .pathMode #stage{display:none}
-  .pathMode .row.main{position:absolute; left:0; right:0; bottom:max(26px, env(safe-area-inset-bottom)); margin:0; z-index:5}
+  .pathMode .row.main{position:absolute; left:0; right:0; bottom:max(26px, var(--sab)); margin:0; z-index:5}
   .nightDot{opacity:.25; animation:nightDot 6s ease-in-out infinite alternate}
   @keyframes nightDot{from{opacity:.15} to{opacity:.45}}
   .hint{font-size:.78rem; opacity:.6; margin-top:2px}
@@ -180,9 +180,40 @@
     .bedtime #sky circle,.walking .capInner,.zz,.dream,.breathe{animation:none} .zz{opacity:.8}
     .walking .legA,.walking .legB,.walking #dinoBob,.walking .head,.walking .tail,.done #dinoBob,.done .destHop,.done .tail{animation:none}
   }
+  /* Always portrait: on a phone or tablet turned sideways the whole app is turned back, so it stays upright
+     to the device like a rotation lock. --vw/--vh/--sat/--sab stand in for vw, vh and the top/bottom safe areas. */
+  :root{--vw:1vw; --vh:1vh; --sat:env(safe-area-inset-top); --sab:env(safe-area-inset-bottom)}
+  html.rotL, html.rotR{--vw:1vh; --vh:1vw}
+  html.rotL{--sat:env(safe-area-inset-left); --sab:env(safe-area-inset-right)}
+  html.rotR{--sat:env(safe-area-inset-right); --sab:env(safe-area-inset-left)}
+  html.rotL body, html.rotR body{right:auto; bottom:auto; width:100vh; height:100vw; transform-origin:0 0}
+  html.rotL body{transform:translate(0, 100vh) rotate(-90deg)}
+  html.rotR body{transform:translate(100vw, 0) rotate(90deg)}
 </style>
 </head>
 <body>
+<script>
+  // Always portrait (see the CSS): which way, if any, the app is turned back. Runs first, so every later
+  // resize handler already sees the new layout. viewW/viewH are the app's own width and height.
+  const rotation = () => { const c = document.documentElement.classList; return c.contains("rotL") ? -90 : c.contains("rotR") ? 90 : 0; };
+  const viewW = () => rotation() ? innerHeight : innerWidth, viewH = () => rotation() ? innerWidth : innerHeight;
+  // a point on the screen, in the app's own (upright) coordinates
+  const toView = (x, y) => rotation() === -90 ? { x: innerHeight - y, y: x } : rotation() === 90 ? { x: y, y: innerWidth - x } : { x, y };
+  (() => {
+    const touch = matchMedia("(pointer: coarse)");
+    const fix = () => {
+      const c = document.documentElement.classList, side = innerWidth > innerHeight && touch.matches;
+      const a = screen.orientation && typeof screen.orientation.angle === "number" ? screen.orientation.angle : (window.orientation || 0);
+      // device turned anticlockwise (angle 90): turn the app anticlockwise too, and the other way round
+      c.toggle("rotL", side && (a === 90 || (a !== 270 && a !== -90)));
+      c.toggle("rotR", side && (a === 270 || a === -90));
+    };
+    fix();
+    addEventListener("resize", fix);
+    addEventListener("orientationchange", () => { fix(); dispatchEvent(new Event("resize")); });
+    if (screen.orientation) screen.orientation.addEventListener("change", fix);
+  })();
+</script>
 
   <svg id="pathSvg" aria-hidden="true"><g id="pathDeco"></g><g id="pathRoad"></g><g id="pathSteps"></g><g id="pathFood"></g><g id="pathDest"></g><g id="pathWalker"></g></svg>
   <div id="stage">
@@ -260,7 +291,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 37</div>
+    <div id="ver">version 38</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -1037,10 +1068,10 @@
     // if the bigger bubble would poke off the side or top of the screen, slide it back on
     const m = outer.getScreenCTM && outer.getScreenCTM();
     if (m) {
-      const pt = (x, y) => ({ x: m.a * x + m.c * y + m.e, y: m.b * x + m.d * y + m.f });
-      const a = pt(-48, -108), b = pt(28, -58), pad = 6, k = Math.abs(m.a) / S || 1;
+      const pt = (x, y) => toView(m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f);
+      const a = pt(-48, -108), b = pt(28, -58), pad = 6, k = Math.hypot(m.a, m.b) / S || 1;
       let dx = 0, dy = 0;
-      if (Math.max(a.x, b.x) > innerWidth - pad) dx = innerWidth - pad - Math.max(a.x, b.x);
+      if (Math.max(a.x, b.x) > viewW() - pad) dx = viewW() - pad - Math.max(a.x, b.x);
       if (Math.min(a.x, b.x) + dx < pad) dx = pad - Math.min(a.x, b.x);
       if (Math.min(a.y, b.y) < pad) dy = pad - Math.min(a.y, b.y);
       // when it has to slide sideways, lift it above the bed too so it doesn't cover the sleeper
@@ -1169,7 +1200,7 @@
   let pathEl = null, pathLen = 0, pathFood = [], pathSteps = [], stepsShown = 0, pathFlip = 1, pathDestAt = null;
   const PARTY_FIG = { monkeys: "monkey", crabs: "crab", pirates: "pirate", ballerinas: "ballerina", elves: "elf", skeletons: "skeleton" };
   function buildPath() {
-    const ps = $("pathSvg"), W = innerWidth, H = innerHeight;
+    const ps = $("pathSvg"), W = viewW(), H = viewH();
     ps.setAttribute("viewBox", `0 0 ${W} ${H}`);
     const road = $("pathRoad"); road.innerHTML = "";
     const top = 136, bottom = H - 170, passes = bottom - top > 430 ? 4 : 3, gap = (bottom - top) / (passes - 1);
@@ -1256,13 +1287,168 @@
            el("path", { d: "M-1.4 -16 L1.4 -16 L0 -13.5 Z", fill: "#F2B544" }, g);
            el("path", { d: "M-4 -1 L-4 1 M4 -1 L4 1", stroke: "#F2B544", "stroke-width": 1.6, "stroke-linecap": "round" }, g); }
   ];
+  // Construction site machines, drawn standing on the ground at (0,0). By night they are parked, in muted colours.
+  const SITE = night => ({
+    yel: night ? "#8D7F55" : "#F6BE3C", yelD: night ? "#6E6345" : "#D99A1E", dark: night ? "#2B2B40" : "#4A4F57",
+    tyre: night ? "#22223A" : "#3A3E45", hub: night ? "#55556E" : "#A9B0B8", glass: night ? "#3E4E72" : "#BFE6F5",
+    dirt: night ? "#5A4A4E" : "#B98552", dirtL: night ? "#6A5858" : "#CF9C68", org: night ? "#8C5A44" : "#F28C38" });
+  const sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+  // daytime machines move; one shared frame loop, which stops by itself once the scene is rebuilt or gone
+  let siteAnims = [], siteRaf = 0;
+  const turn = sx => (sx < 0 ? -1 : 1) * (.45 + .55 * Math.abs(sx));   // a turning body never squashes to a sliver
+  function startSiteLoop() {
+    if (siteRaf) return;
+    const step = ts => {
+      siteAnims = siteAnims.filter(a => a.node.isConnected);
+      if (!siteAnims.length) { siteRaf = 0; return; }
+      if (pathActive()) siteAnims.forEach(a => a.f(ts / 1000));
+      siteRaf = requestAnimationFrame(step);
+    };
+    siteRaf = requestAnimationFrame(step);
+  }
+  const SITE_ITEMS = {
+    // Each machine returns pose(t): t is seconds; by day it is called every frame, at night once, parked.
+    crane(g, c, night) {   // tower crane: lifts a beam on one side, swivels round and sets it down on the other
+      el("rect", { x: -16, y: -4, width: 32, height: 5, rx: 1.5, fill: c.dark }, g);
+      el("rect", { x: -5, y: -72, width: 10, height: 70, fill: "none", stroke: c.yel, "stroke-width": 2.4 }, g);
+      let z = ""; for (let y = -2; y > -72; y -= 10) z += `M-5 ${y} L5 ${y - 10} M5 ${y} L-5 ${y - 10} `;
+      el("path", { d: z, stroke: c.yelD, "stroke-width": 1.2, fill: "none" }, g);
+      const jib = el("g", {}, g);   // squashing it left-right through zero looks like it turning round
+      el("path", { d: "M-24 -72 L52 -72 M-24 -77 L36 -77 M-24 -72 L-24 -77 M0 -88 L-22 -77 M0 -88 L50 -72 M0 -88 L0 -72", stroke: c.yel, "stroke-width": 2.4, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, jib);
+      el("rect", { x: -28, y: -82, width: 11, height: 10, rx: 1.5, fill: c.dark }, jib);
+      el("rect", { x: 3, y: -84, width: 11, height: 10, rx: 2, fill: c.yelD }, jib);
+      el("rect", { x: 6, y: -82, width: 6, height: 5, rx: 1, fill: c.glass }, jib);
+      const cable = el("path", { stroke: c.dark, "stroke-width": 1.2 }, jib), hook = el("g", {}, jib);
+      el("path", { d: "M37 0 L43 0 L40 4 Z", fill: c.dark }, hook);
+      el("path", { d: "M40 4 L40 6 M31 6 L49 6", stroke: c.dark, "stroke-width": 1, "stroke-linecap": "round" }, hook);
+      el("rect", { x: 26, y: 6, width: 28, height: 5, rx: 1, fill: c.org }, hook);
+      if (night) { const l = el("circle", { class: "nightDot", cx: 0, cy: -90, r: 2.6, fill: "#FF6B5A" }, g); l.style.opacity = .9; el("circle", { cx: 52, cy: -73, r: 1.8, fill: "#FF6B5A", opacity: .8 }, jib); }
+      const DOWN = -12, UP = -46;   // hook height: beam resting on the ground, or lifted
+      return t => {
+        t %= 10;
+        let hy = UP, sx = 1;
+        if (t < 1.2) hy = UP + (DOWN - UP) * sm(t / 1.2);
+        else if (t < 2) hy = DOWN;
+        else if (t < 3.2) hy = DOWN + (UP - DOWN) * sm((t - 2) / 1.2);
+        else if (t < 5) sx = Math.cos(Math.PI * sm((t - 3.2) / 1.8));
+        else if (t < 6.2) { sx = -1; hy = UP + (DOWN - UP) * sm((t - 5) / 1.2); }
+        else if (t < 7) { sx = -1; hy = DOWN; }
+        else if (t < 8.2) { sx = -1; hy = DOWN + (UP - DOWN) * sm((t - 7) / 1.2); }
+        else sx = -Math.cos(Math.PI * sm((t - 8.2) / 1.8));
+        jib.setAttribute("transform", `scale(${sx.toFixed(3)} 1)`);
+        cable.setAttribute("d", `M40 -72 L40 ${hy.toFixed(1)}`);
+        hook.setAttribute("transform", `translate(0 ${hy.toFixed(1)})`);
+      };
+    },
+    works(g, c) {    // bulldozer pushes a heap up beside the digger; the digger scoops it, swivels round and tips it on its pile
+      const heapD = "M-13 0 Q0 -14 13 0 Z", heap = (parent) => { const h = el("g", {}, parent); el("path", { d: heapD, fill: c.dirt }, h); el("path", { d: "M-6 -5 Q0 -10 6 -5", stroke: c.dirtL, "stroke-width": 2, fill: "none", "stroke-linecap": "round" }, h); return h; };
+      // the digger's own pile on its right
+      el("path", { d: "M20 0 Q34 -16 50 0 Z", fill: c.dirt }, g);
+      el("path", { d: "M27 -6 Q34 -12 42 -6", stroke: c.dirtL, "stroke-width": 2, fill: "none", "stroke-linecap": "round" }, g);
+      const bump = el("path", { d: "M28 -9 Q34 -17 40 -9 Z", fill: c.dirt }, g);
+      const pushed = heap(g);
+      // bulldozer, blade facing right
+      const dz = el("g", {}, g), dzb = el("g", { transform: "scale(-1 1)" }, dz);
+      el("rect", { x: -18, y: -8, width: 34, height: 8, rx: 4, fill: c.tyre }, dzb);
+      const dzw = [-13, -4, 5, 11].map(x => el("circle", { cx: x, cy: -4, r: 2.2, fill: c.hub }, dzb));
+      el("rect", { x: -16, y: -18, width: 30, height: 10, rx: 2, fill: c.yel }, dzb);
+      el("rect", { x: -2, y: -31, width: 14, height: 13, rx: 2.5, fill: c.yel }, dzb);
+      el("rect", { x: .5, y: -28.5, width: 9, height: 7, rx: 1.2, fill: c.glass }, dzb);
+      el("rect", { x: -12, y: -24, width: 3, height: 6, rx: 1, fill: c.dark }, dzb);
+      el("path", { d: "M-16 -12 L-22 -10", stroke: c.dark, "stroke-width": 2.4, "stroke-linecap": "round" }, dzb);
+      el("path", { d: "M-24 -18 Q-28 -9 -24 0 L-21 0 Q-24 -9 -21 -18 Z", fill: c.yelD }, dzb);
+      // digger: tracks stay put, the top (cab, body, arm) swivels
+      el("rect", { x: -16, y: -8, width: 32, height: 8, rx: 4, fill: c.tyre }, g);
+      [-11, -3, 5, 11].forEach(x => el("circle", { cx: x, cy: -4, r: 2.2, fill: c.hub }, g));
+      const top = el("g", {}, g);
+      el("rect", { x: -13, y: -20, width: 26, height: 12, rx: 2.5, fill: c.yel }, top);
+      el("rect", { x: -12, y: -32, width: 13, height: 13, rx: 2.5, fill: c.yel }, top);
+      el("rect", { x: -9.5, y: -29.5, width: 8, height: 7, rx: 1.2, fill: c.glass }, top);
+      const arm = el("path", { stroke: c.yelD, "stroke-width": 5, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, top);
+      const bucket = el("g", {}, top);
+      el("path", { d: "M-3 -5 L6 1 L2 8 L-5 4 Z", fill: c.dark }, bucket);
+      const load = el("path", { d: "M-4 2 Q0 -4 5 1 Z", fill: c.dirt }, bucket);
+      const fall = el("circle", { r: 3.5, fill: c.dirt }, top);
+      // arm poses: [elbow x, elbow y, bucket x, bucket y, bucket turn]
+      const HIGH = [16, -38, 28, -26, 0], DIG = [22, -30, 33, -9, -20], TIP = [18, -38, 30, -26, 100];
+      const mix = (p, q, e) => p.map((v, i) => v + (q[i] - v) * e);
+      return t => {
+        t %= 8;
+        // bulldozer: push (0-3), back up (3-4.5), wait while a new heap is tipped in front of it
+        const dx = t < 3 ? -112 + 40 * sm(t / 3) : t < 4.5 ? -72 - 40 * sm((t - 3) / 1.5) : -112;
+        dz.setAttribute("transform", `translate(${dx.toFixed(1)} 0)`);
+        dzw.forEach((w, i) => w.setAttribute("cy", (-4 + (t < 4.5 ? .5 * Math.sin(t * 14 + i) : 0)).toFixed(2)));
+        let hx = t < 3 ? dx + 36 : t < 6.5 ? -36 : -76, hs = t < 4.6 ? 1 : t < 5.2 ? 1 - sm((t - 4.6) / .6) : t < 6.5 ? 0 : t < 7.5 ? sm((t - 6.5) / 1) : 1;
+        pushed.setAttribute("transform", `translate(${hx.toFixed(1)} 0) scale(${hs.toFixed(3)})`);
+        // digger: turn to face the heap (3-4), dig (4-5), lift (5-5.8), turn back (5.8-6.8), tip (6.8-7.4), level the bucket (7.4-8)
+        let sx = 1, pose = HIGH, full = false, drop = -1;
+        if (t < 3) {}
+        else if (t < 4) sx = Math.cos(Math.PI * sm(t - 3));
+        else if (t < 5) { sx = -1; pose = mix(HIGH, DIG, sm(Math.min(1, (t - 4) / .7))); full = t > 4.8; }
+        else if (t < 5.8) { sx = -1; pose = mix(DIG, HIGH, sm((t - 5) / .8)); full = true; }
+        else if (t < 6.8) { sx = -Math.cos(Math.PI * sm(t - 5.8)); full = true; }
+        else if (t < 7.4) { const e = sm((t - 6.8) / .6); pose = mix(HIGH, TIP, e); full = e < .5; drop = e; }
+        else pose = mix(TIP, HIGH, sm((t - 7.4) / .6));
+        top.setAttribute("transform", `scale(${turn(sx).toFixed(3)} 1)`);
+        const [ex, ey, bx, by, br] = pose;
+        arm.setAttribute("d", `M6 -16 L${ex.toFixed(1)} ${ey.toFixed(1)} L${bx.toFixed(1)} ${by.toFixed(1)}`);
+        bucket.setAttribute("transform", `translate(${bx.toFixed(1)} ${by.toFixed(1)}) rotate(${br.toFixed(1)})`);
+        load.setAttribute("visibility", full ? "visible" : "hidden");
+        // dirt falls from the bucket onto the pile, which bumps up a little
+        if (drop >= .4) { const f = (drop - .4) / .6; fall.setAttribute("cx", 33); fall.setAttribute("cy", (-22 + f * 12).toFixed(1)); fall.setAttribute("visibility", "visible"); }
+        else fall.setAttribute("visibility", "hidden");
+        const bu = t >= 7.2 ? Math.max(0, 1 - (t - 7.2) / .8) : 0;
+        bump.setAttribute("transform", `translate(34 -9) scale(${(.6 + .4 * Math.sin(Math.PI * bu)).toFixed(3)}) translate(-34 9)`);
+      };
+    },
+    truck(g, c, night, lane) {    // dump truck: drives round and round just inside the fence, partly off the screen on the open side
+      const tr = el("g", {}, g), body = el("g", {}, tr);
+      el("rect", { x: -22, y: -14, width: 44, height: 7, rx: 2, fill: c.dark }, body);
+      el("path", { d: "M-24 -14 L-22 -27 L6 -27 L8 -14 Z", fill: c.org }, body);
+      el("path", { d: "M-20 -27 Q-10 -36 4 -27 Z", fill: c.dirt }, body);
+      el("path", { d: "M10 -14 L10 -27 L18 -27 L23 -19 L23 -14 Z", fill: c.yel }, body);
+      el("path", { d: "M12.5 -25 L17 -25 L20.5 -19.5 L12.5 -19.5 Z", fill: c.glass }, body);
+      const spokes = [-14, 15].map(x => { el("circle", { cx: x, cy: -5, r: 5.5, fill: c.tyre }, body); el("circle", { cx: x, cy: -5, r: 2.2, fill: c.hub }, body);
+        return el("path", { d: `M${x - 3.6} -5 L${x + 3.6} -5`, stroke: c.hub, "stroke-width": 1.2, "stroke-linecap": "round" }, body); });
+      const { pts, len, sc, back, front } = lane, N = pts.length, period = len / Math.max(45, len / 25);   // a loop takes 25 s on wide screens, slower on narrow ones
+      let at = 0, wasBack = null;
+      return t => {
+        const d = (t % period) / period * len;
+        while (at > 0 && pts[at].d > d) at--;
+        while (at < N - 1 && pts[at + 1].d <= d) at++;
+        const p = pts[at], q = pts[(at + 1) % N], u = q.d > p.d ? (d - p.d) / (q.d - p.d) : 0;
+        const x = p.x + (q.x - p.x) * u, y = p.y + (q.y - p.y) * u, tx = p.tx + (q.tx - p.tx) * u, ty = p.ty + (q.ty - p.ty) * u;
+        // facing the way it drives: turns round (squashes and flips) on the bends, tilts a little on slopes
+        const tilt = Math.abs(tx) > .3 ? Math.max(-8, Math.min(8, Math.atan2(ty * Math.sign(tx), Math.abs(tx)) * 180 / Math.PI)) : 0;
+        tr.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${tilt.toFixed(1)}) scale(${(sc * turn(tx)).toFixed(3)} ${sc.toFixed(3)})`);
+        body.setAttribute("transform", `translate(0 ${(.5 * Math.sin(t * 17)).toFixed(2)})`);
+        spokes.forEach((sp, i) => sp.setAttribute("transform", `rotate(${(t * 360).toFixed(0)} ${i ? 15 : -14} -5)`));
+        // on the far side it drives behind the machines, on the near side in front of them
+        if (p.back !== wasBack) { (p.back ? back : front).appendChild(g); wasBack = p.back; }
+      };
+    },
+    cones(g, c, night) {
+      [[-8, 1], [6, .8]].forEach(([x, s]) => { const m = el("g", { transform: `translate(${x} 0) scale(${s})` }, g);
+        el("rect", { x: -6, y: -2, width: 12, height: 2.5, rx: 1, fill: c.org }, m);
+        el("path", { d: "M-4 -2 L-1.3 -14 L1.3 -14 L4 -2 Z", fill: c.org }, m);
+        el("path", { d: "M-2.9 -7 L2.9 -7 L2.4 -9.5 L-2.4 -9.5 Z", fill: night ? "#B9B4C4" : "#fff" }, m); });
+    },
+    barrier(g, c, night) {   // striped road barrier
+      el("path", { d: "M-12 0 L-12 -12 M12 0 L12 -12", stroke: c.dark, "stroke-width": 2, "stroke-linecap": "round" }, g);
+      el("rect", { x: -16, y: -17, width: 32, height: 7, rx: 1.5, fill: night ? "#B9B4C4" : "#fff" }, g);
+      el("path", { d: "M-14 -10 L-9 -17 M-6 -10 L-1 -17 M2 -10 L7 -17 M10 -10 L15 -17", stroke: c.org, "stroke-width": 3 }, g);
+      if (night) el("circle", { class: "nightDot", cx: -12, cy: -19, r: 1.8, fill: "#FFC857" }, g);
+    }
+  };
   // Water and small cliffs fill the spaces between the rows, so the road has a reason to wind around them.
   function buildTerrain(g, W, night, rows, pockets, rnd) {
     const shapes = [], spots = [];
     let capN = 0;
     const P = ([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`;
+    // the lowest lake becomes a construction site, when there is more than one lake on the screen
+    const siteAt = pockets.length >= 3 ? (pockets.length - 1) - ((pockets.length - 1) % 2) : -1;
     pockets.forEach((pk, i) => {
-      const water = i % 2 === 0, mt = 34, mb = water ? 34 : 52, edge = pk.dir > 0 ? -40 : W + 40;
+      const site = i === siteAt, water = i % 2 === 0, mt = 34, mb = water ? 34 : 52, edge = pk.dir > 0 ? -40 : W + 40;
       // water runs off the screen edge like a river, and the cliff runs off the edge too
       const keep = () => true, lift = water ? 12 : 0;
       const wob = (x, ph) => water ? 6 * Math.sin(x / 75 + ph) + 2 * Math.sin(x / 38 + ph * 2) : 0;
@@ -1292,7 +1478,21 @@
       d += ` C${(a[0] + ck).toFixed(1)} ${a[1].toFixed(1)} ${(b[0] + ck).toFixed(1)} ${b[1].toFixed(1)} ${P(b)} L` + botRow.map(P).join(" L");
       d += ` L${P([edge, bN[1]])} Z`;
       let hit;
-      if (water) {
+      if (site) {
+        // a dug-out patch of dirt with tyre tracks, fenced with an orange and white safety edge
+        el("path", { d, fill: "none", stroke: night ? "#2F3C62" : "#EADBAE", "stroke-width": 12, "stroke-linejoin": "round" }, g);
+        hit = el("path", { d, fill: night ? "#4A4152" : "#D8AC74" }, g);
+        const cid = "siteClip" + i, cp = el("clipPath", { id: cid }, g); el("path", { d }, cp);
+        const pg = el("g", { "clip-path": `url(#${cid})` }, g), tb = hit.getBBox();
+        for (let k = 0; k < Math.max(3, Math.round(tb.width / 80)); k++)
+          el("ellipse", { cx: (tb.x + rnd() * tb.width).toFixed(1), cy: (tb.y + rnd() * tb.height).toFixed(1), rx: (20 + rnd() * 36).toFixed(1), ry: (6 + rnd() * 8).toFixed(1),
+            fill: k % 2 ? (night ? "#544A5C" : "#E4BE8C") : (night ? "#433B4C" : "#C99A62"), opacity: .8 }, pg);
+        for (let k = 0; k < 2; k++) { const yy = tb.y + tb.height * (.45 + k * .25);   // tyre tracks
+          el("path", { d: `M${tb.x - 10} ${yy.toFixed(1)} Q${(tb.x + tb.width / 2).toFixed(1)} ${(yy - 10 + k * 18).toFixed(1)} ${(tb.x + tb.width + 10).toFixed(1)} ${yy.toFixed(1)}`, fill: "none",
+            stroke: night ? "#3B3444" : "#BE8E58", "stroke-width": 5, "stroke-dasharray": "3 3", opacity: .55 }, pg); }
+        el("path", { d, fill: "none", stroke: night ? "#B9B4C4" : "#fff", "stroke-width": 4, "stroke-linejoin": "round" }, g);
+        el("path", { d, fill: "none", stroke: night ? "#8C5A44" : "#F28C38", "stroke-width": 4, "stroke-dasharray": "9 9", "stroke-linejoin": "round" }, g);
+      } else if (water) {
         el("path", { d, fill: "none", stroke: night ? "#2F3C62" : "#EADBAE", "stroke-width": 12, "stroke-linejoin": "round" }, g);
         hit = el("path", { d, fill: night ? "#284270" : "#5DB4DD" }, g);
         el("path", { d, fill: "none", stroke: night ? "#33558A" : "#8ACDEA", "stroke-width": 3, "stroke-linejoin": "round" }, g);
@@ -1319,6 +1519,68 @@
       cand.sort((p, q) => q.r - p.r || Math.abs(p.x - W / 2) - Math.abs(q.x - W / 2));
       const used = [];
       const take = (minR, gap) => { const c = cand.find(c => c.r >= minR && used.every(u => (u.x - c.x) ** 2 + (u.y - c.y) ** 2 > gap * gap)); if (c) used.push(c); return c; };
+      if (site) {
+        // machines spread across the site, left to right, each in the roomiest spot of its own slice and sat on the ground
+        const c = SITE(night), lo = Math.max(bb.x, 14), hi = Math.min(bb.x + bb.width, W - 14), room = hi - lo;
+        let pick = room < 250 ? ["works", "crane"] : room < 600 ? ["works", "crane", "cones"] : ["works", "cones", "crane", "barrier"];
+        // [left, right, height] of each machine around where it stands
+        const size = { crane: [-54, 56, 92], works: [-130, 50, 42], truck: [-50, 40, 45], cones: [-14, 10, 15], barrier: [-16, 16, 20] };
+        const total = pick.reduce((p, k) => p + size[k][1] - size[k][0], 0), slots = []; let sx0 = lo;
+        pick.forEach(k => { const w = room * (size[k][1] - size[k][0]) / total; slots.push([sx0, sx0 + w]); sx0 += w; });
+        const moving = !night && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+        // the tallest open column of ground near the middle of each slice: stand the machine on its bottom edge, shrunk to fit, never overlapping its neighbour
+        const column = x => { const ys = []; for (let y = bb.y; y <= bb.y + bb.height; y += 2) if (inside(x, y)) ys.push(y); return ys.length ? [ys[0], ys[ys.length - 1]] : null; };
+        // the truck's size, and how far up the other machines stand so it can drive past below them
+        const hs = []; for (let x = lo; x < hi; x += 10) { const col = column(x); if (col) hs.push(col[1] - col[0]); }
+        hs.sort((p, q) => p - q);
+        const truckSc = Math.max(.45, Math.min(.85, (hs[hs.length >> 1] || 80) / 105)), lift = 9 + 28 * truckSc;
+        let prevRight = -Infinity; const spans = [];
+        const backG = el("g", {}, g), machines = el("g", {}, g), frontG = el("g", {}, g);
+        pick.forEach((kind, k) => {
+          const [l, r, h] = size[kind], [s0, s1] = slots[k], mid = (s0 + s1) / 2;
+          let best = null;
+          for (let x = s0 - l * .3; x <= s1 - r * .3; x += 4) {
+            const col = column(x); if (!col) continue;
+            const gy = col[1] - lift, sc = Math.min(1, (gy - col[0] - 6) / h, (s1 - s0) * 1.1 / (r - l));
+            if (sc < .35 || x + l * sc < Math.max(prevRight + 4, lo - 4)) continue;
+            const score = sc * 100 - Math.abs(x - mid) * .15;
+            if (!best || score > best.score) best = { x, gy, sc, score };
+          }
+          if (!best) return;
+          prevRight = best.x + r * best.sc;
+          spans.push([best.x + l * best.sc, prevRight]);
+          const node = el("g", { transform: `translate(${best.x.toFixed(1)} ${best.gy.toFixed(1)}) scale(${best.sc.toFixed(2)})` }, machines);
+          const pose = SITE_ITEMS[kind](node, c, night);
+          if (!pose) return;
+          if (moving) { siteAnims.push({ node, f: pose }); startSiteLoop(); }
+          else pose({ crane: 1.5, works: 0 }[kind]);   // parked for the night
+        });
+        { // the truck's lane: the fence line pulled in, far enough at the top that the whole truck stays on the site
+          const ol = hit.getTotalLength(), sc = truckSc, tall = 34 * sc + 6;
+          let raw = [];
+          for (let L = 0; L < ol; L += 4) {
+            const a = hit.getPointAtLength(L), b = hit.getPointAtLength((L + 2) % ol);
+            let tx = b.x - a.x, ty = b.y - a.y; const m = Math.hypot(tx, ty) || 1; tx /= m; ty /= m;
+            let nx = -ty, ny = tx; if (!inside(a.x + nx * 4, a.y + ny * 4)) { nx = -nx; ny = -ny; }
+            const ins = 9 + (tall - 3) * Math.max(0, ny);   // pointing down = top fence: room for the truck's height
+            raw.push([a.x + nx * ins, a.y + ny * ins]);
+          }
+          const M = raw.length, R = 14, pts = [];   // smooth the corners into gentle bends
+          for (let j = 0; j < M; j++) { let sx = 0, sy = 0; for (let k = -R; k <= R; k++) { const [x, y] = raw[(j + k + M) % M]; sx += x; sy += y; } pts.push({ x: sx / (2 * R + 1), y: sy / (2 * R + 1) }); }
+          let len = 0;
+          pts.forEach((p, j) => { const q = pts[(j + 1) % M], dx = q.x - p.x, dy = q.y - p.y, m = Math.hypot(dx, dy) || 1;
+            p.d = len; len += m; p.tx = dx / m; p.ty = dy / m;
+            const col = column(Math.max(lo, Math.min(hi, p.x))); p.back = col ? p.y < (col[0] + col[1]) / 2 : false; });
+          const tg = el("g", {}, frontG), drive = SITE_ITEMS.truck(tg, c, night, { pts, len, sc, back: backG, front: frontG });
+          if (moving) { siteAnims.push({ node: machines, f: drive }); startSiteLoop(); }
+          else { // parked on the near side, in a gap between the machines
+            const hit2 = x => spans.reduce((o, [a, b]) => o + Math.max(0, Math.min(b, x + 26 * sc) - Math.max(a, x - 26 * sc)), 0);
+            const j = pts.reduce((bj, p, j) => !p.back && p.x > lo + 20 && p.x < hi - 20 && Math.abs(p.tx) > .8 && (bj < 0 || hit2(p.x) < hit2(pts[bj].x) || (hit2(p.x) === hit2(pts[bj].x) && p.y > pts[bj].y)) ? j : bj, -1);
+            drive(j < 0 ? 0 : pts[j].d / len * (len / Math.max(45, len / 25)));
+          }
+        }
+        return;
+      }
       const big = take(18, 0);
       if (big) spots.push({ water, x: big.x, y: big.y });
       if (big && !water) used.push({ x: big.x, y: big.y - 25 }, { x: big.x, y: big.y - 50 });   // keep the cactus (and owl) clear
@@ -1584,12 +1846,12 @@
     const my = ++celebToken;
     const cv = $("confetti"), ctx = cv.getContext("2d");
     cv.style.display = "block";
-    const dpr = window.devicePixelRatio || 1, W = innerWidth, H = innerHeight;
+    const dpr = window.devicePixelRatio || 1, W = viewW(), H = viewH();
     cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const cs = getComputedStyle(document.documentElement);
     const cols = [settings.dino, cs.getPropertyValue("--dino-dark").trim(), "#F6C445", "#E85D75", "#3FA7D6", "#F28C38", "#8E6CE0", "#5DBB63"];
-    const r = $("stage").getBoundingClientRect(), ox = r.width ? r.left + r.width / 2 : W / 2, oy = r.height ? r.top + r.height / 2 : H * .45;
+    const r = $("stage").getBoundingClientRect(), mid = toView(r.left + r.width / 2, r.top + r.height / 2), ox = r.width ? mid.x : W / 2, oy = r.height ? mid.y : H * .45;
     const END = 16000, FADE = 1000;     // every celebration runs 16 s, fading out over the last second
     const bits = [];
     const n = style === "confetti" || extra === "confetti" ? (reduce ? 30 : extra ? 110 : 160) : 0;
