@@ -1499,6 +1499,10 @@
         const moving = !night && !matchMedia("(prefers-reduced-motion: reduce)").matches;
         // the tallest open column of ground near the middle of each slice: stand the machine on its bottom edge, shrunk to fit, never overlapping its neighbour
         const column = x => { const ys = []; for (let y = bb.y; y <= bb.y + bb.height; y += 2) if (inside(x, y)) ys.push(y); return ys.length ? [ys[0], ys[ys.length - 1]] : null; };
+        // the truck's size, and how far up the other machines stand so it can drive past below them
+        const hs = []; for (let x = lo; x < hi; x += 10) { const col = column(x); if (col) hs.push(col[1] - col[0]); }
+        hs.sort((p, q) => p - q);
+        const truckSc = Math.max(.45, Math.min(.85, (hs[hs.length >> 1] || 80) / 105)), lift = 9 + 28 * truckSc;
         let prevRight = -Infinity; const spans = [];
         const backG = el("g", {}, g), machines = el("g", {}, g), frontG = el("g", {}, g);
         pick.forEach((kind, k) => {
@@ -1506,7 +1510,7 @@
           let best = null;
           for (let x = s0 - l * .3; x <= s1 - r * .3; x += 4) {
             const col = column(x); if (!col) continue;
-            const gy = col[1] - 7, sc = Math.min(1, (gy - col[0] - 6) / h, (s1 - s0) * 1.1 / (r - l));
+            const gy = col[1] - lift, sc = Math.min(1, (gy - col[0] - 6) / h, (s1 - s0) * 1.1 / (r - l));
             if (sc < .35 || x + l * sc < Math.max(prevRight + 4, lo - 4)) continue;
             const score = sc * 100 - Math.abs(x - mid) * .15;
             if (!best || score > best.score) best = { x, gy, sc, score };
@@ -1521,10 +1525,7 @@
           else pose({ crane: 1.5, works: 0 }[kind]);   // parked for the night
         });
         { // the truck's lane: the fence line pulled in, far enough at the top that the whole truck stays on the site
-          const hs = [], ol = hit.getTotalLength();
-          for (let x = lo; x < hi; x += 10) { const col = column(x); if (col) hs.push(col[1] - col[0]); }
-          hs.sort((p, q) => p - q);
-          const sc = Math.max(.45, Math.min(.85, (hs[hs.length >> 1] || 80) / 105)), tall = 34 * sc + 6;
+          const ol = hit.getTotalLength(), sc = truckSc, tall = 34 * sc + 6;
           let raw = [];
           for (let L = 0; L < ol; L += 4) {
             const a = hit.getPointAtLength(L), b = hit.getPointAtLength((L + 2) % ol);
