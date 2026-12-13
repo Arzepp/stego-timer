@@ -291,7 +291,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 39</div>
+    <div id="ver">version 40</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -1463,8 +1463,10 @@
     }
   };
   // A green-and-cream harbour ferry, side on, waterline at (0,0), facing right. Double-ended, so it can turn either way.
-  function drawFerry(g) {   // colours after a Sydney harbour ferry: green hull and roof, yellow decks
-    const GR = "#1E8A4C", GRD = "#156B3A", YL = "#F6C93C", YLL = "#FBE08A", WIN = "#2F4F5E";
+  // two liveries: green hull and roof with yellow decks (Sydney ferry), or blue hull and roof with white decks
+  const FERRY_COLS = [["#1E8A4C", "#156B3A", "#F6C93C", "#FBE08A", "#2F4F5E"], ["#2763B0", "#1B4A86", "#FFFFFF", "#EEF4FA", "#2B4A6B"]];
+  function drawFerry(g, cols = FERRY_COLS[0]) {
+    const [GR, GRD, YL, YLL, WIN] = cols;
     const wake = el("g", {}, g);
     [[-34, -1, 10], [-40, 2, 14], [-37, -4, 7]].forEach(([x, y, w]) => el("path", { d: `M${x} ${y} q${-w / 2} -2.5 ${-w} 0`, stroke: "#fff", "stroke-width": 1.8, fill: "none", "stroke-linecap": "round" }, wake));
     const boat = el("g", {}, g);
@@ -1487,6 +1489,13 @@
     el("path", { d: "M30 -1 q4 -1 7 1", stroke: "#fff", "stroke-width": 1.6, fill: "none", "stroke-linecap": "round" }, boat);   // little bow wave
     return { wake, boat };
   }
+  // a clump of green seaweed poking up out of the water
+  const seaweed = (g, night) => {
+    const c = night ? "#3F6B5C" : "#3E9B5A", c2 = night ? "#4E7D6B" : "#5DBB63";
+    [[-4, 0, -9, -6], [0, 1, 2, -11], [4, 0, 8, -7]].forEach(([x, y, tx, ty], i) =>
+      el("path", { d: `M${x} ${y} q${(tx - x) / 2 + (i % 2 ? 3 : -3)} ${ty / 2} ${tx - x} ${ty}`, stroke: i % 2 ? c2 : c, "stroke-width": 2.2, fill: "none", "stroke-linecap": "round" }, g));
+    el("path", { d: "M-7 1 Q0 -1.5 7 1", stroke: night ? "rgba(255,243,214,.25)" : "rgba(255,255,255,.7)", "stroke-width": 1.4, fill: "none", "stroke-linecap": "round" }, g);
+  };
   // Water and small cliffs fill the spaces between the rows, so the road has a reason to wind around them.
   function buildTerrain(g, W, night, rows, pockets, rnd) {
     const shapes = [], spots = [];
@@ -1581,7 +1590,7 @@
         const hs = []; for (let x = lo; x < hi; x += 10) { const col = column(x); if (col) hs.push(col[1] - col[0]); }
         hs.sort((p, q) => p - q);
         const truckSc = Math.max(.45, Math.min(.85, (hs[hs.length >> 1] || 80) / 105)), lift = 9 + 28 * truckSc;
-        let prevRight = -Infinity; const spans = [];
+        let prevRight = -Infinity; const spans = [], blocked = [];
         const backG = el("g", {}, g), machines = el("g", {}, g), frontG = el("g", {}, g);
         pick.forEach((kind, k) => {
           const [l, r, h] = size[kind], [s0, s1] = slots[k], mid = (s0 + s1) / 2;
@@ -1595,6 +1604,9 @@
           }
           if (!best) return;
           prevRight = best.x + r * best.sc;
+          // what the cones must keep clear of: the whole machine, or for the crane just its tower and where the beam lands
+          if (kind === "crane") [-40, 0, 40].forEach(o => blocked.push([best.x + (o - 16) * best.sc, best.x + (o + 16) * best.sc]));
+          else blocked.push([best.x + l * best.sc, prevRight]);
           spans.push([best.x + l * best.sc, prevRight]);
           const node = el("g", { transform: `translate(${best.x.toFixed(1)} ${best.gy.toFixed(1)}) scale(${best.sc.toFixed(2)})` }, machines);
           const pose = SITE_ITEMS[kind](node, c, night);
@@ -1602,6 +1614,19 @@
           if (moving) { siteAnims.push({ node, f: pose }); startSiteLoop(); }
           else pose({ crane: 1.5, works: 0 }[kind]);   // parked for the night
         });
+        { // traffic cones dotted along the ground line in the gaps between the machines
+          const c2 = SITE(night);
+          for (let x = lo + 10, k = 0; x < hi - 10; x += 4) {
+            if (blocked.some(([a, b]) => x > a - 9 && x < b + 9)) continue;
+            const col = column(x); if (!col) continue;
+            const gy = col[1] - lift, csc = Math.min(1, truckSc * 1.1, (gy - col[0] - 2) / 14);
+            if (csc < .4) continue;
+            blocked.push([x - 8, x + 14 + (room > 500 ? 60 : 0)]); k++;   // spread them out on wide screens
+            const cg = el("g", { transform: `translate(${x.toFixed(1)} ${gy.toFixed(1)}) scale(${csc.toFixed(2)})` }, machines);
+            if (k % 2) SITE_ITEMS.cones(cg, c2, night);
+            else { el("rect", { x: -6, y: -2, width: 12, height: 2.5, rx: 1, fill: c2.org }, cg); el("path", { d: "M-4 -2 L-1.3 -14 L1.3 -14 L4 -2 Z", fill: c2.org }, cg); el("path", { d: "M-2.9 -7 L2.9 -7 L2.4 -9.5 L-2.4 -9.5 Z", fill: night ? "#B9B4C4" : "#fff" }, cg); }
+          }
+        }
         { // the truck's lane: the fence line pulled in, far enough at the top that the whole truck stays on the site
           const sc = truckSc, { pts, len } = laneOf(hit, inside, 34 * sc + 6);
           pts.forEach(p => { const col = column(Math.max(lo, Math.min(hi, p.x))); p.back = col ? p.y < (col[0] + col[1]) / 2 : false; });
@@ -1619,7 +1644,7 @@
       const big = take(18, 0);
       if (big) spots.push({ water, x: big.x, y: big.y });
       if (big && !water) used.push({ x: big.x, y: big.y - 25 }, { x: big.x, y: big.y - 50 });   // keep the cactus (and owl) clear
-      const n = water ? Math.max(2, Math.round(bb.width / 140)) : Math.max(18, Math.round(bb.width / 28));
+      const nw = Math.max(2, Math.round(bb.width / 140)), n = water ? nw + 2 : Math.max(18, Math.round(bb.width / 28));   // water: seaweed and waves, plus two extra waves
       const x0 = Math.max(bb.x, 8), cw = (Math.min(bb.x + bb.width, W - 8) - x0) / n;
       for (let k = 0, tries = 0; k < n && tries < n * 8; tries++) {
         // cliffs: one item per slice across the mesa so they spread out; water: anywhere
@@ -1630,7 +1655,7 @@
         used.push(c);
         const tg = el("g", { transform: `translate(${c.x.toFixed(1)} ${c.y.toFixed(1)})` }, g);
         if (water) {
-          if (!night && k % 2) { el("path", { d: "M0 0 m-7 0 a7 4.5 0 1 0 7 -4.5 L0 0 Z", fill: "#6BBF59" }, tg); }
+          if (!night && k % 2 && k <= nw) seaweed(tg, night);
           else el("path", { d: "M-9 0 Q-4.5 -3 0 0 Q4.5 3 9 0", stroke: night ? "rgba(255,243,214,.3)" : "rgba(255,255,255,.85)", "stroke-width": 1.8, fill: "none", "stroke-linecap": "round" }, tg);
         } else {
           const kind = [3, 4, 1, 3, 2, 4, 3, 0, 4][k % 9];
@@ -1688,15 +1713,20 @@
           pts.forEach((p, j) => { const q = pts[(j + 1) % M], dx = q.x - p.x, dy = q.y - p.y, m = Math.hypot(dx, dy) || 1; p.d = lane.len; lane.len += m; p.tx = dx / m; p.ty = dy / m; });
         }
         const len = lane.len;
-        const fg = el("g", {}, g), { wake, boat } = drawFerry(fg);
+        const fg = el("g", {}, g), boats = FERRY_COLS.map(cols => { const b = drawFerry(el("g", {}, fg), cols); b.g = b.boat.parentNode; return b; });
         // once a minute it comes in from off the screen, sails one lap and goes off again
         let at = 0;
         const d0 = pts.reduce((m, p) => p.x < m.x ? p : m, pts[0]).d, lapT = () => Math.min(56, len / ((siteTruckSpeed || truckSpeed(len)) / 3));
         const sail = t => {
           const T = lapT(), k = t % 60, d = k < T ? d0 + len * k / T : d0, w = laneAt(pts, len, d, at); at = w.at;
           fg.setAttribute("transform", `translate(${w.x.toFixed(1)} ${w.y.toFixed(1)}) scale(${(sc * turn(w.tx)).toFixed(3)} ${sc.toFixed(3)})`);
-          boat.setAttribute("transform", `translate(0 ${(.7 * Math.sin(t * 2.2)).toFixed(2)}) rotate(${(.8 * Math.sin(t * 1.7)).toFixed(2)})`);
-          wake.setAttribute("opacity", (.55 + .35 * Math.sin(t * 3)).toFixed(2));
+          const which = Math.floor(t / 60) % boats.length;   // a different ferry each minute: yellow-and-green, then white-and-blue
+          boats.forEach(({ g: bg, boat, wake }, i) => {
+            bg.setAttribute("visibility", i === which ? "visible" : "hidden");
+            if (i !== which) return;
+            boat.setAttribute("transform", `translate(0 ${(.7 * Math.sin(t * 2.2)).toFixed(2)}) rotate(${(.8 * Math.sin(t * 1.7)).toFixed(2)})`);
+            wake.setAttribute("opacity", (.55 + .35 * Math.sin(t * 3)).toFixed(2));
+          });
         };
         if (!matchMedia("(prefers-reduced-motion: reduce)").matches) { siteAnims.push({ node: fg, f: sail }); startSiteLoop(); }
         else { // still: moored on the near shore, near the middle
@@ -1729,7 +1759,7 @@
       const lg = el("g", { transform: `translate(${sp.x.toFixed(1)} ${(sp.y + (sp.water ? 0 : 10)).toFixed(1)}) scale(.8)` }, g);
       if (sp.water) {
         if (night) el("path", { d: "M2 -10 A6 6 0 1 0 5 1 A4.8 4.8 0 1 1 2 -10 Z", fill: "#FFE9A8", opacity: .55, transform: "scale(1.9)" }, lg);
-        else { el("path", { d: "M-8 0 Q-4 -3 0 0 Q4 3 8 0", stroke: "#fff", "stroke-width": 2, fill: "none", "stroke-linecap": "round" }, lg); el("path", { d: "M12 -1 a6 4 0 1 0 6 -4 L12 -1 Z", fill: "#6BBF59" }, lg); }
+        else { el("path", { d: "M-8 0 Q-4 -3 0 0 Q4 3 8 0", stroke: "#fff", "stroke-width": 2, fill: "none", "stroke-linecap": "round" }, lg); seaweed(el("g", { transform: "translate(16 0)" }, lg), night); }
       } else { // big cactus; by day it has a pink flower, at bedtime the sleepy owl perches on top
         const cc = night ? "#46685A" : "#5FA85A", rib = night ? "#3A5A4D" : "#4E9449";
         el("path", { d: "M-4 -12 L-11 -12 Q-14 -12 -14 -16 L-14 -24", stroke: cc, "stroke-width": 6, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, lg);
@@ -1770,7 +1800,7 @@
   function buildPathFood() {
     if (!pathEl) return;
     const g = $("pathFood"); g.innerHTML = ""; pathFood = [];
-    const shapes = settings.bedtime ? starShapes : pathPlantShapes, n = 17;   // evenly spaced, the last one a little before the finish
+    const shapes = settings.bedtime ? starShapes : pathPlantShapes, n = settings.bedtime ? 17 : 0;   // evenly spaced, the last one a little before the finish; none by day (Alex wanted a clear path)
     for (let i = 0; i < n; i++) {
       const L = pathLen * (i + 1) / (n + 1), pt = pathEl.getPointAtLength(L);
       const sc = settings.bedtime ? 1.35 : .8;   // night-time stars and moons are drawn bigger
