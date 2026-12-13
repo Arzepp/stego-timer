@@ -1665,7 +1665,29 @@
       if (water && !night) {
         const hs = []; for (let x = Math.max(bb.x, 14); x < Math.min(bb.x + bb.width, W - 14); x += 10) { const ys = []; for (let y = bb.y; y <= bb.y + bb.height; y += 3) if (inside(x, y)) ys.push(y); if (ys.length) hs.push(ys[ys.length - 1] - ys[0]); }
         hs.sort((p, q) => p - q);
-        const sc = Math.max(.5, Math.min(.95, (hs[hs.length >> 1] || 80) / 95)), { pts, len } = laneOf(hit, inside, 42 * sc, 8);
+        const sc = Math.max(.5, Math.min(.95, (hs[hs.length >> 1] || 80) / 95)), lane = laneOf(hit, inside, 42 * sc, 8), pts = lane.pts;
+        // the ferry is long: where the shore curves, nudge its path out into open water until the whole hull (and cabin) is on the water
+        const hw = 34 * sc, tall = 44 * sc;
+        const nudge = () => pts.forEach(p => {
+          if (p.x + hw < 0) return;   // out of sight anyway
+          const ys = []; for (let y = bb.y; y <= bb.y + bb.height; y += 2) if (inside(Math.max(-30, p.x), y)) ys.push(y);
+          const mid = ys.length ? (ys[0] + ys[ys.length - 1]) / 2 : p.y;
+          for (let k = 0; k < 60; k++) {
+            // hull bottom and cabin corners, at the ends, the quarters, the middle, and the screen edge; only what is on the screen matters
+            const xs = [-hw, -hw / 2, 0, hw / 2, hw].map(dx => p.x + dx).concat(p.x - hw < 0 && p.x + hw > 0 ? [0] : []).filter(x => x >= 0);
+            if (xs.every(x => inside(x, p.y + 2)) && [p.x - hw * .8, p.x + hw * .8].filter(x => x >= 0).every(x => inside(x, p.y - tall * .6))) break;
+            p.y += p.y < mid ? 1 : -1;
+          }
+        });
+        nudge();
+        { // re-smooth gently and re-measure
+          const M = pts.length, sm = pts.map((_, j) => { let y = 0; for (let k = -6; k <= 6; k++) y += pts[(j + k + M) % M].y; return y / 13; });
+          pts.forEach((p, j) => { p.y = sm[j]; });
+          nudge();   // smoothing can pull it back toward the shore
+          lane.len = 0;
+          pts.forEach((p, j) => { const q = pts[(j + 1) % M], dx = q.x - p.x, dy = q.y - p.y, m = Math.hypot(dx, dy) || 1; p.d = lane.len; lane.len += m; p.tx = dx / m; p.ty = dy / m; });
+        }
+        const len = lane.len;
         const fg = el("g", {}, g), { wake, boat } = drawFerry(fg);
         // once a minute it comes in from off the screen, sails one lap and goes off again
         let at = 0;
