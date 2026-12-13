@@ -1370,7 +1370,7 @@
         bump.setAttribute("transform", `translate(34 -9) scale(${(.6 + .4 * Math.sin(Math.PI * bu)).toFixed(3)}) translate(-34 9)`);
       };
     },
-    truck(g, c, night, off) {    // dump truck: drives in from off the screen, turns round and drives back off again
+    truck(g, c, night, lane) {    // dump truck: drives round and round just inside the fence, partly off the screen on the open side
       const tr = el("g", {}, g), body = el("g", {}, tr);
       el("rect", { x: -22, y: -14, width: 44, height: 7, rx: 2, fill: c.dark }, body);
       el("path", { d: "M-24 -14 L-22 -27 L6 -27 L8 -14 Z", fill: c.org }, body);
@@ -1379,17 +1379,21 @@
       el("path", { d: "M12.5 -25 L17 -25 L20.5 -19.5 L12.5 -19.5 Z", fill: c.glass }, body);
       const spokes = [-14, 15].map(x => { el("circle", { cx: x, cy: -5, r: 5.5, fill: c.tyre }, body); el("circle", { cx: x, cy: -5, r: 2.2, fill: c.hub }, body);
         return el("path", { d: `M${x - 3.6} -5 L${x + 3.6} -5`, stroke: c.hub, "stroke-width": 1.2, "stroke-linecap": "round" }, body); });
+      const { pts, len, sc, back, front } = lane, N = pts.length, period = len / Math.max(45, len / 25);   // a loop takes 25 s on wide screens, slower on narrow ones
+      let at = 0, wasBack = null;
       return t => {
-        t %= 9;
-        // front lane in (0-3.5), U-turn (3.5-4.5), back lane out (4.5-8), out of sight (8-9)
-        let x = 0, y = 0, sc = 1, sx = 1, moving = true;
-        if (t < 3.5) x = off * (1 - sm(t / 3.5));
-        else if (t < 4.5) { const e = sm(t - 3.5); sx = Math.cos(Math.PI * e); y = -9 * e; sc = 1 - .15 * e; }
-        else if (t < 8) { sx = -1; y = -9; sc = .85; x = off * sm((t - 4.5) / 3.5); }
-        else { x = off; moving = false; }
-        tr.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(sc * turn(sx)).toFixed(3)} ${sc.toFixed(3)})`);
-        body.setAttribute("transform", `translate(0 ${moving ? (.5 * Math.sin(t * 17)).toFixed(2) : 0})`);
-        spokes.forEach((sp, i) => sp.setAttribute("transform", `rotate(${(t * 360 * (sx < 0 ? -1 : 1)).toFixed(0)} ${i ? 15 : -14} -5)`));
+        const d = (t % period) / period * len;
+        while (at > 0 && pts[at].d > d) at--;
+        while (at < N - 1 && pts[at + 1].d <= d) at++;
+        const p = pts[at], q = pts[(at + 1) % N], u = q.d > p.d ? (d - p.d) / (q.d - p.d) : 0;
+        const x = p.x + (q.x - p.x) * u, y = p.y + (q.y - p.y) * u, tx = p.tx + (q.tx - p.tx) * u, ty = p.ty + (q.ty - p.ty) * u;
+        // facing the way it drives: turns round (squashes and flips) on the bends, tilts a little on slopes
+        const tilt = Math.abs(tx) > .3 ? Math.max(-8, Math.min(8, Math.atan2(ty * Math.sign(tx), Math.abs(tx)) * 180 / Math.PI)) : 0;
+        tr.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${tilt.toFixed(1)}) scale(${(sc * turn(tx)).toFixed(3)} ${sc.toFixed(3)})`);
+        body.setAttribute("transform", `translate(0 ${(.5 * Math.sin(t * 17)).toFixed(2)})`);
+        spokes.forEach((sp, i) => sp.setAttribute("transform", `rotate(${(t * 360).toFixed(0)} ${i ? 15 : -14} -5)`));
+        // on the far side it drives behind the machines, on the near side in front of them
+        if (p.back !== wasBack) { (p.back ? back : front).appendChild(g); wasBack = p.back; }
       };
     },
     cones(g, c, night) {
@@ -1487,8 +1491,7 @@
       if (site) {
         // machines spread across the site, left to right, each in the roomiest spot of its own slice and sat on the ground
         const c = SITE(night), lo = Math.max(bb.x, 14), hi = Math.min(bb.x + bb.width, W - 14), room = hi - lo;
-        // the truck goes on the side that runs off the screen, so it can drive away and come back
-        let pick = room < 250 ? ["truck", "works", "crane"] : room < 600 ? ["truck", "works", "crane", "cones"] : ["truck", "works", "cones", "crane", "barrier"];
+        let pick = room < 250 ? ["works", "crane"] : room < 600 ? ["works", "crane", "cones"] : ["works", "cones", "crane", "barrier"];
         // [left, right, height] of each machine around where it stands
         const size = { crane: [-54, 56, 92], works: [-130, 50, 42], truck: [-50, 40, 45], cones: [-14, 10, 15], barrier: [-16, 16, 20] };
         const total = pick.reduce((p, k) => p + size[k][1] - size[k][0], 0), slots = []; let sx0 = lo;
@@ -1496,25 +1499,54 @@
         const moving = !night && !matchMedia("(prefers-reduced-motion: reduce)").matches;
         // the tallest open column of ground near the middle of each slice: stand the machine on its bottom edge, shrunk to fit, never overlapping its neighbour
         const column = x => { const ys = []; for (let y = bb.y; y <= bb.y + bb.height; y += 2) if (inside(x, y)) ys.push(y); return ys.length ? [ys[0], ys[ys.length - 1]] : null; };
-        let prevRight = -Infinity;
+        let prevRight = -Infinity; const spans = [];
+        const backG = el("g", {}, g), machines = el("g", {}, g), frontG = el("g", {}, g);
         pick.forEach((kind, k) => {
           const [l, r, h] = size[kind], [s0, s1] = slots[k], mid = (s0 + s1) / 2;
           let best = null;
           for (let x = s0 - l * .3; x <= s1 - r * .3; x += 4) {
             const col = column(x); if (!col) continue;
             const gy = col[1] - 7, sc = Math.min(1, (gy - col[0] - 6) / h, (s1 - s0) * 1.1 / (r - l));
-            if (sc < .35 || x + l * sc < prevRight + 4) continue;
+            if (sc < .35 || x + l * sc < Math.max(prevRight + 4, lo - 4)) continue;
             const score = sc * 100 - Math.abs(x - mid) * .15;
             if (!best || score > best.score) best = { x, gy, sc, score };
           }
           if (!best) return;
           prevRight = best.x + r * best.sc;
-          const node = el("g", { transform: `translate(${best.x.toFixed(1)} ${best.gy.toFixed(1)}) scale(${best.sc.toFixed(2)})` }, g);
-          const pose = SITE_ITEMS[kind](node, c, night, (-70 - best.x) / best.sc);
+          spans.push([best.x + l * best.sc, prevRight]);
+          const node = el("g", { transform: `translate(${best.x.toFixed(1)} ${best.gy.toFixed(1)}) scale(${best.sc.toFixed(2)})` }, machines);
+          const pose = SITE_ITEMS[kind](node, c, night);
           if (!pose) return;
           if (moving) { siteAnims.push({ node, f: pose }); startSiteLoop(); }
-          else pose({ crane: 1.5, works: 0, truck: 3.5 }[kind]);   // parked for the night
+          else pose({ crane: 1.5, works: 0 }[kind]);   // parked for the night
         });
+        { // the truck's lane: the fence line pulled in, far enough at the top that the whole truck stays on the site
+          const hs = [], ol = hit.getTotalLength();
+          for (let x = lo; x < hi; x += 10) { const col = column(x); if (col) hs.push(col[1] - col[0]); }
+          hs.sort((p, q) => p - q);
+          const sc = Math.max(.45, Math.min(.85, (hs[hs.length >> 1] || 80) / 105)), tall = 34 * sc + 6;
+          let raw = [];
+          for (let L = 0; L < ol; L += 4) {
+            const a = hit.getPointAtLength(L), b = hit.getPointAtLength((L + 2) % ol);
+            let tx = b.x - a.x, ty = b.y - a.y; const m = Math.hypot(tx, ty) || 1; tx /= m; ty /= m;
+            let nx = -ty, ny = tx; if (!inside(a.x + nx * 4, a.y + ny * 4)) { nx = -nx; ny = -ny; }
+            const ins = 9 + (tall - 3) * Math.max(0, ny);   // pointing down = top fence: room for the truck's height
+            raw.push([a.x + nx * ins, a.y + ny * ins]);
+          }
+          const M = raw.length, R = 14, pts = [];   // smooth the corners into gentle bends
+          for (let j = 0; j < M; j++) { let sx = 0, sy = 0; for (let k = -R; k <= R; k++) { const [x, y] = raw[(j + k + M) % M]; sx += x; sy += y; } pts.push({ x: sx / (2 * R + 1), y: sy / (2 * R + 1) }); }
+          let len = 0;
+          pts.forEach((p, j) => { const q = pts[(j + 1) % M], dx = q.x - p.x, dy = q.y - p.y, m = Math.hypot(dx, dy) || 1;
+            p.d = len; len += m; p.tx = dx / m; p.ty = dy / m;
+            const col = column(Math.max(lo, Math.min(hi, p.x))); p.back = col ? p.y < (col[0] + col[1]) / 2 : false; });
+          const tg = el("g", {}, frontG), drive = SITE_ITEMS.truck(tg, c, night, { pts, len, sc, back: backG, front: frontG });
+          if (moving) { siteAnims.push({ node: machines, f: drive }); startSiteLoop(); }
+          else { // parked on the near side, in a gap between the machines
+            const hit2 = x => spans.reduce((o, [a, b]) => o + Math.max(0, Math.min(b, x + 26 * sc) - Math.max(a, x - 26 * sc)), 0);
+            const j = pts.reduce((bj, p, j) => !p.back && p.x > lo + 20 && p.x < hi - 20 && Math.abs(p.tx) > .8 && (bj < 0 || hit2(p.x) < hit2(pts[bj].x) || (hit2(p.x) === hit2(pts[bj].x) && p.y > pts[bj].y)) ? j : bj, -1);
+            drive(j < 0 ? 0 : pts[j].d / len * (len / Math.max(45, len / 25)));
+          }
+        }
         return;
       }
       const big = take(18, 0);
