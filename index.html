@@ -24,12 +24,12 @@
     background:var(--bg); color:var(--ink);
     font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
     display:flex; flex-direction:column; align-items:center;
-    padding: max(26px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+    padding: max(26px, var(--sat)) 16px max(20px, var(--sab));
     transition: background .3s;
     -webkit-tap-highlight-color: transparent;
   }
   h1{font-size:1.15rem; margin:4px 0 0; letter-spacing:.02em; opacity:.8; font-weight:800}
-  #stage{width:min(94vw, 64vh, 500px); aspect-ratio:1; margin:2px 0 0}
+  #stage{width:min(calc(var(--vw) * 94), calc(var(--vh) * 64), 500px); aspect-ratio:1; margin:2px 0 0}
   svg{width:100%; height:100%; display:block; overflow:visible}
 
   /* dinosaur colours */
@@ -76,7 +76,7 @@
   .row.left{justify-content:flex-start}
   /* corner hold button: gear when idle, pause while running */
   /* hold buttons: gear top-right (always), pause top-left (only while running) */
-  .holdBtn{position:absolute; top:max(10px, env(safe-area-inset-top)); width:64px; height:64px; padding:0; border-radius:50%;
+  .holdBtn{position:absolute; top:max(10px, var(--sat)); width:64px; height:64px; padding:0; border-radius:50%;
     background:transparent; color:var(--ink); opacity:.5; z-index:20; touch-action:none; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none}
   #corner{right:8px}
   #pauseBtn{left:8px; display:none}
@@ -92,9 +92,9 @@
   /* no colour and hidden while closed, so iOS never tints the status bar from it */
   #sheetBack{position:absolute; inset:0; background:transparent; visibility:hidden; pointer-events:none; transition:background .25s, visibility 0s .25s; z-index:30}
   #sheetBack.open{background:rgba(0,0,0,.35); visibility:visible; pointer-events:auto; transition:background .25s}
-  #sheet{position:absolute; left:50%; bottom:0; width:min(100vw, 520px); max-height:86vh; overflow-y:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y; overscroll-behavior:contain;
+  #sheet{position:absolute; left:50%; bottom:0; width:min(calc(var(--vw) * 100), 520px); max-height:calc(var(--vh) * 86); overflow-y:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y; overscroll-behavior:contain;
     transform:translate(-50%, 105%); visibility:hidden; transition:transform .3s cubic-bezier(.2,.8,.2,1), visibility 0s .3s; z-index:31; color:#1F2A33;
-    background:#F7F5F0; border-radius:24px 24px 0 0; padding:6px 18px max(18px, env(safe-area-inset-bottom))}
+    background:#F7F5F0; border-radius:24px 24px 0 0; padding:6px 18px max(18px, var(--sab))}
   #sheet.open{transform:translate(-50%, 0); visibility:visible; transition:transform .3s cubic-bezier(.2,.8,.2,1)}
   .sheetHead{display:flex; align-items:center; justify-content:space-between; font-weight:800; font-size:1.05rem; padding:10px 0 6px; position:sticky; top:0; background:#F7F5F0; z-index:1}
   #closeSheet{background:#1F2A33; color:#fff; padding:8px 18px}
@@ -169,7 +169,7 @@
   #pathSvg{display:none; position:absolute; inset:0; width:100%; height:100%; z-index:1}
   .pathMode #pathSvg{display:block}
   .pathMode #stage{display:none}
-  .pathMode .row.main{position:absolute; left:0; right:0; bottom:max(26px, env(safe-area-inset-bottom)); margin:0; z-index:5}
+  .pathMode .row.main{position:absolute; left:0; right:0; bottom:max(26px, var(--sab)); margin:0; z-index:5}
   .nightDot{opacity:.25; animation:nightDot 6s ease-in-out infinite alternate}
   @keyframes nightDot{from{opacity:.15} to{opacity:.45}}
   .hint{font-size:.78rem; opacity:.6; margin-top:2px}
@@ -180,9 +180,40 @@
     .bedtime #sky circle,.walking .capInner,.zz,.dream,.breathe{animation:none} .zz{opacity:.8}
     .walking .legA,.walking .legB,.walking #dinoBob,.walking .head,.walking .tail,.done #dinoBob,.done .destHop,.done .tail{animation:none}
   }
+  /* Always portrait: on a phone or tablet turned sideways the whole app is turned back, so it stays upright
+     to the device like a rotation lock. --vw/--vh/--sat/--sab stand in for vw, vh and the top/bottom safe areas. */
+  :root{--vw:1vw; --vh:1vh; --sat:env(safe-area-inset-top); --sab:env(safe-area-inset-bottom)}
+  html.rotL, html.rotR{--vw:1vh; --vh:1vw}
+  html.rotL{--sat:env(safe-area-inset-left); --sab:env(safe-area-inset-right)}
+  html.rotR{--sat:env(safe-area-inset-right); --sab:env(safe-area-inset-left)}
+  html.rotL body, html.rotR body{right:auto; bottom:auto; width:100vh; height:100vw; transform-origin:0 0}
+  html.rotL body{transform:translate(0, 100vh) rotate(-90deg)}
+  html.rotR body{transform:translate(100vw, 0) rotate(90deg)}
 </style>
 </head>
 <body>
+<script>
+  // Always portrait (see the CSS): which way, if any, the app is turned back. Runs first, so every later
+  // resize handler already sees the new layout. viewW/viewH are the app's own width and height.
+  const rotation = () => { const c = document.documentElement.classList; return c.contains("rotL") ? -90 : c.contains("rotR") ? 90 : 0; };
+  const viewW = () => rotation() ? innerHeight : innerWidth, viewH = () => rotation() ? innerWidth : innerHeight;
+  // a point on the screen, in the app's own (upright) coordinates
+  const toView = (x, y) => rotation() === -90 ? { x: innerHeight - y, y: x } : rotation() === 90 ? { x: y, y: innerWidth - x } : { x, y };
+  (() => {
+    const touch = matchMedia("(pointer: coarse)");
+    const fix = () => {
+      const c = document.documentElement.classList, side = innerWidth > innerHeight && touch.matches;
+      const a = screen.orientation && typeof screen.orientation.angle === "number" ? screen.orientation.angle : (window.orientation || 0);
+      // device turned anticlockwise (angle 90): turn the app anticlockwise too, and the other way round
+      c.toggle("rotL", side && (a === 90 || (a !== 270 && a !== -90)));
+      c.toggle("rotR", side && (a === 270 || a === -90));
+    };
+    fix();
+    addEventListener("resize", fix);
+    addEventListener("orientationchange", () => { fix(); dispatchEvent(new Event("resize")); });
+    if (screen.orientation) screen.orientation.addEventListener("change", fix);
+  })();
+</script>
 
   <svg id="pathSvg" aria-hidden="true"><g id="pathDeco"></g><g id="pathRoad"></g><g id="pathSteps"></g><g id="pathFood"></g><g id="pathDest"></g><g id="pathWalker"></g></svg>
   <div id="stage">
@@ -1037,10 +1068,10 @@
     // if the bigger bubble would poke off the side or top of the screen, slide it back on
     const m = outer.getScreenCTM && outer.getScreenCTM();
     if (m) {
-      const pt = (x, y) => ({ x: m.a * x + m.c * y + m.e, y: m.b * x + m.d * y + m.f });
-      const a = pt(-48, -108), b = pt(28, -58), pad = 6, k = Math.abs(m.a) / S || 1;
+      const pt = (x, y) => toView(m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f);
+      const a = pt(-48, -108), b = pt(28, -58), pad = 6, k = Math.hypot(m.a, m.b) / S || 1;
       let dx = 0, dy = 0;
-      if (Math.max(a.x, b.x) > innerWidth - pad) dx = innerWidth - pad - Math.max(a.x, b.x);
+      if (Math.max(a.x, b.x) > viewW() - pad) dx = viewW() - pad - Math.max(a.x, b.x);
       if (Math.min(a.x, b.x) + dx < pad) dx = pad - Math.min(a.x, b.x);
       if (Math.min(a.y, b.y) < pad) dy = pad - Math.min(a.y, b.y);
       // when it has to slide sideways, lift it above the bed too so it doesn't cover the sleeper
@@ -1169,7 +1200,7 @@
   let pathEl = null, pathLen = 0, pathFood = [], pathSteps = [], stepsShown = 0, pathFlip = 1, pathDestAt = null;
   const PARTY_FIG = { monkeys: "monkey", crabs: "crab", pirates: "pirate", ballerinas: "ballerina", elves: "elf", skeletons: "skeleton" };
   function buildPath() {
-    const ps = $("pathSvg"), W = innerWidth, H = innerHeight;
+    const ps = $("pathSvg"), W = viewW(), H = viewH();
     ps.setAttribute("viewBox", `0 0 ${W} ${H}`);
     const road = $("pathRoad"); road.innerHTML = "";
     const top = 136, bottom = H - 170, passes = bottom - top > 430 ? 4 : 3, gap = (bottom - top) / (passes - 1);
@@ -1815,12 +1846,12 @@
     const my = ++celebToken;
     const cv = $("confetti"), ctx = cv.getContext("2d");
     cv.style.display = "block";
-    const dpr = window.devicePixelRatio || 1, W = innerWidth, H = innerHeight;
+    const dpr = window.devicePixelRatio || 1, W = viewW(), H = viewH();
     cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const cs = getComputedStyle(document.documentElement);
     const cols = [settings.dino, cs.getPropertyValue("--dino-dark").trim(), "#F6C445", "#E85D75", "#3FA7D6", "#F28C38", "#8E6CE0", "#5DBB63"];
-    const r = $("stage").getBoundingClientRect(), ox = r.width ? r.left + r.width / 2 : W / 2, oy = r.height ? r.top + r.height / 2 : H * .45;
+    const r = $("stage").getBoundingClientRect(), mid = toView(r.left + r.width / 2, r.top + r.height / 2), ox = r.width ? mid.x : W / 2, oy = r.height ? mid.y : H * .45;
     const END = 16000, FADE = 1000;     // every celebration runs 16 s, fading out over the last second
     const bits = [];
     const n = style === "confetti" || extra === "confetti" ? (reduce ? 30 : extra ? 110 : 160) : 0;
