@@ -1463,23 +1463,28 @@
     }
   };
   // A green-and-cream harbour ferry, side on, waterline at (0,0), facing right. Double-ended, so it can turn either way.
-  function drawFerry(g) {
-    const GR = "#1F7A4D", CR = "#FFF4D6", WIN = "#3E6E8E", YL = "#F4C430";
+  function drawFerry(g) {   // colours after a Sydney harbour ferry: green hull and roof, yellow decks
+    const GR = "#1E8A4C", GRD = "#156B3A", YL = "#F6C93C", YLL = "#FBE08A", WIN = "#2F4F5E";
     const wake = el("g", {}, g);
     [[-34, -1, 10], [-40, 2, 14], [-37, -4, 7]].forEach(([x, y, w]) => el("path", { d: `M${x} ${y} q${-w / 2} -2.5 ${-w} 0`, stroke: "#fff", "stroke-width": 1.8, fill: "none", "stroke-linecap": "round" }, wake));
     const boat = el("g", {}, g);
-    el("path", { d: "M-33 -10 L33 -10 L29 0 L-29 0 Z", fill: GR }, boat);
-    el("rect", { x: -33, y: -12, width: 66, height: 2.5, rx: 1, fill: YL }, boat);
-    el("rect", { x: -27, y: -22, width: 54, height: 10, rx: 2, fill: CR }, boat);
-    for (let k = 0; k < 9; k++) el("rect", { x: -24 + k * 5.6, y: -19.5, width: 3.6, height: 4.2, rx: .8, fill: WIN }, boat);
-    el("rect", { x: -28, y: -24.5, width: 56, height: 2.6, rx: 1, fill: GR }, boat);
-    el("rect", { x: -16, y: -31, width: 32, height: 6.5, rx: 1.5, fill: CR }, boat);
-    for (let k = 0; k < 4; k++) el("rect", { x: -10 + k * 5.6, y: -29.5, width: 3.6, height: 3.4, rx: .7, fill: WIN }, boat);
-    [-16, 10].forEach(x => { el("rect", { x, y: -36, width: 6, height: 5.5, rx: 1, fill: CR }, boat); el("rect", { x: x + 1, y: -35, width: 4, height: 2.6, rx: .5, fill: WIN }, boat); });
-    el("rect", { x: -17, y: -32.5, width: 34, height: 2, rx: 1, fill: GR }, boat);
-    el("path", { d: "M0 -32 L0 -42", stroke: GR, "stroke-width": 1.4, "stroke-linecap": "round" }, boat);
-    el("path", { d: "M0 -42 L6 -40 L0 -38 Z", fill: YL }, boat);
-    el("path", { d: "M29 -1 q4 -1 7 1", stroke: "#fff", "stroke-width": 1.6, fill: "none", "stroke-linecap": "round" }, boat);   // little bow wave
+    el("path", { d: "M-34 -11 L34 -11 L30 0 L-30 0 Z", fill: GR }, boat);
+    el("path", { d: "M-31 -3 L31 -3", stroke: GRD, "stroke-width": 2 }, boat);
+    el("rect", { x: -34, y: -12.5, width: 68, height: 2, rx: 1, fill: "#fff" }, boat);
+    // lower deck: yellow, with a green band of windows
+    el("rect", { x: -28, y: -23, width: 56, height: 10.5, rx: 2, fill: YL }, boat);
+    el("rect", { x: -26, y: -21, width: 52, height: 5.5, rx: 1, fill: GR }, boat);
+    for (let k = 0; k < 9; k++) el("rect", { x: -24.5 + k * 5.6, y: -20.2, width: 3.6, height: 3.8, rx: .7, fill: WIN }, boat);
+    el("rect", { x: -29, y: -24.5, width: 58, height: 2, rx: 1, fill: YLL }, boat);
+    // upper deck: yellow, wheelhouses at both ends, green roof
+    el("rect", { x: -18, y: -32, width: 36, height: 8, rx: 1.5, fill: YL }, boat);
+    for (let k = 0; k < 5; k++) el("rect", { x: -13 + k * 5.6, y: -30.3, width: 3.6, height: 3.6, rx: .7, fill: WIN }, boat);
+    el("rect", { x: -13, y: -37.5, width: 26, height: 6, rx: 1.5, fill: YLL }, boat);
+    [-12, 4].forEach(x => el("rect", { x, y: -36.5, width: 8, height: 3, rx: .6, fill: WIN }, boat));
+    el("rect", { x: -15, y: -39.5, width: 30, height: 2.6, rx: 1.2, fill: GR }, boat);
+    el("path", { d: "M0 -39 L0 -47", stroke: GRD, "stroke-width": 1.4, "stroke-linecap": "round" }, boat);
+    el("path", { d: "M0 -47 L6 -45 L0 -43 Z", fill: YL }, boat);
+    el("path", { d: "M30 -1 q4 -1 7 1", stroke: "#fff", "stroke-width": 1.6, fill: "none", "stroke-linecap": "round" }, boat);   // little bow wave
     return { wake, boat };
   }
   // Water and small cliffs fill the spaces between the rows, so the road has a reason to wind around them.
@@ -1656,23 +1661,25 @@
           else el("path", { d: "M-5 0 Q-6 -6 -9 -9 M0 0 Q0 -8 1 -12 M5 0 Q6 -5 9 -8", stroke: night ? "#56706A" : "#7DBE72", "stroke-width": 2, fill: "none", "stroke-linecap": "round" }, tg);
         }
       }
-      // by day a ferry sails round the lake, just inside the shore and partly off the screen, at a third of the truck's speed
+      // by day a ferry sails round the lake, just inside the shore and partly off the screen, at a third of the truck's speed (a lap fits inside a minute)
       if (water && !night) {
         const hs = []; for (let x = Math.max(bb.x, 14); x < Math.min(bb.x + bb.width, W - 14); x += 10) { const ys = []; for (let y = bb.y; y <= bb.y + bb.height; y += 3) if (inside(x, y)) ys.push(y); if (ys.length) hs.push(ys[ys.length - 1] - ys[0]); }
         hs.sort((p, q) => p - q);
         const sc = Math.max(.5, Math.min(.95, (hs[hs.length >> 1] || 80) / 95)), { pts, len } = laneOf(hit, inside, 42 * sc, 8);
         const fg = el("g", {}, g), { wake, boat } = drawFerry(fg);
+        // once a minute it comes in from off the screen, sails one lap and goes off again
         let at = 0;
+        const d0 = pts.reduce((m, p) => p.x < m.x ? p : m, pts[0]).d, lapT = () => Math.min(56, len / ((siteTruckSpeed || truckSpeed(len)) / 3));
         const sail = t => {
-          const speed = (siteTruckSpeed || truckSpeed(len)) / 3, w = laneAt(pts, len, t * speed, at); at = w.at;
+          const T = lapT(), k = t % 60, d = k < T ? d0 + len * k / T : d0, w = laneAt(pts, len, d, at); at = w.at;
           fg.setAttribute("transform", `translate(${w.x.toFixed(1)} ${w.y.toFixed(1)}) scale(${(sc * turn(w.tx)).toFixed(3)} ${sc.toFixed(3)})`);
           boat.setAttribute("transform", `translate(0 ${(.7 * Math.sin(t * 2.2)).toFixed(2)}) rotate(${(.8 * Math.sin(t * 1.7)).toFixed(2)})`);
           wake.setAttribute("opacity", (.55 + .35 * Math.sin(t * 3)).toFixed(2));
         };
         if (!matchMedia("(prefers-reduced-motion: reduce)").matches) { siteAnims.push({ node: fg, f: sail }); startSiteLoop(); }
         else { // still: moored on the near shore, near the middle
-          const j = pts.reduce((bj, p, j) => p.ty * 0 === 0 && p.tx < -.8 && (bj < 0 || Math.abs(p.x - W / 2) < Math.abs(pts[bj].x - W / 2)) ? j : bj, -1);
-          sail(j < 0 ? 0 : pts[j].d / ((siteTruckSpeed || truckSpeed(len)) / 3));
+          const j = pts.reduce((bj, p, j) => p.tx < -.8 && (bj < 0 || Math.abs(p.x - W / 2) < Math.abs(pts[bj].x - W / 2)) ? j : bj, -1);
+          sail(j < 0 ? 0 : ((pts[j].d - d0 + len) % len) / len * lapT());
         }
       }
     });
