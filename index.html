@@ -260,7 +260,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 37</div>
+    <div id="ver">version 38</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -1256,13 +1256,79 @@
            el("path", { d: "M-1.4 -16 L1.4 -16 L0 -13.5 Z", fill: "#F2B544" }, g);
            el("path", { d: "M-4 -1 L-4 1 M4 -1 L4 1", stroke: "#F2B544", "stroke-width": 1.6, "stroke-linecap": "round" }, g); }
   ];
+  // Construction site machines, drawn standing on the ground at (0,0). By night they are parked, in muted colours.
+  const SITE = night => ({
+    yel: night ? "#8D7F55" : "#F6BE3C", yelD: night ? "#6E6345" : "#D99A1E", dark: night ? "#2B2B40" : "#4A4F57",
+    tyre: night ? "#22223A" : "#3A3E45", hub: night ? "#55556E" : "#A9B0B8", glass: night ? "#3E4E72" : "#BFE6F5",
+    dirt: night ? "#5A4A4E" : "#B98552", dirtL: night ? "#6A5858" : "#CF9C68", org: night ? "#8C5A44" : "#F28C38" });
+  const SITE_ITEMS = {
+    crane(g, c, night) {   // tower crane with a girder on the hook
+      el("rect", { x: -16, y: -4, width: 32, height: 5, rx: 1.5, fill: c.dark }, g);
+      el("rect", { x: -5, y: -72, width: 10, height: 70, fill: "none", stroke: c.yel, "stroke-width": 2.4 }, g);
+      let z = ""; for (let y = -2; y > -72; y -= 10) z += `M-5 ${y} L5 ${y - 10} M5 ${y} L-5 ${y - 10} `;
+      el("path", { d: z, stroke: c.yelD, "stroke-width": 1.2, fill: "none" }, g);
+      el("path", { d: "M-24 -72 L52 -72 M-24 -77 L36 -77 M-24 -72 L-24 -77 M0 -88 L-22 -77 M0 -88 L50 -72 M0 -88 L0 -72", stroke: c.yel, "stroke-width": 2.4, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
+      el("rect", { x: -28, y: -82, width: 11, height: 10, rx: 1.5, fill: c.dark }, g);
+      el("rect", { x: 3, y: -84, width: 11, height: 10, rx: 2, fill: c.yelD }, g);
+      el("rect", { x: 6, y: -82, width: 6, height: 5, rx: 1, fill: c.glass }, g);
+      el("path", { d: "M40 -72 L40 -44", stroke: c.dark, "stroke-width": 1.2 }, g);
+      el("path", { d: "M37 -44 L43 -44 L40 -40 Z", fill: c.dark }, g);
+      el("path", { d: "M37 -40 L40 -40 M28 -38 L52 -38", stroke: c.dark, "stroke-width": 1, "stroke-linecap": "round" }, g);
+      el("rect", { x: 26, y: -38, width: 28, height: 5, rx: 1, fill: c.org }, g);
+      if (night) { const l = el("circle", { class: "nightDot", cx: 0, cy: -90, r: 2.6, fill: "#FF6B5A" }, g); l.style.opacity = .9; el("circle", { cx: 52, cy: -73, r: 1.8, fill: "#FF6B5A", opacity: .8 }, g); }
+    },
+    digger(g, c) {   // excavator scooping a dirt pile
+      el("path", { d: "M18 0 Q30 -14 44 0 Z", fill: c.dirt }, g);
+      el("path", { d: "M24 -5 Q31 -12 38 -5", stroke: c.dirtL, "stroke-width": 2, fill: "none", "stroke-linecap": "round" }, g);
+      el("rect", { x: -20, y: -8, width: 32, height: 8, rx: 4, fill: c.tyre }, g);
+      [-15, -6, 3, 8].forEach(x => el("circle", { cx: x, cy: -4, r: 2.2, fill: c.hub }, g));
+      el("rect", { x: -18, y: -20, width: 26, height: 12, rx: 2.5, fill: c.yel }, g);
+      el("rect", { x: -14, y: -32, width: 13, height: 13, rx: 2.5, fill: c.yel }, g);
+      el("rect", { x: -11.5, y: -29.5, width: 8, height: 7, rx: 1.2, fill: c.glass }, g);
+      el("path", { d: "M5 -16 L16 -34 L30 -18", stroke: c.yelD, "stroke-width": 5, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
+      el("path", { d: "M27 -20 L36 -14 L32 -7 L25 -11 Z", fill: c.dark }, g);
+    },
+    dozer(g, c) {    // bulldozer pushing a little heap of dirt
+      el("path", { d: "M-36 0 Q-33 -10 -24 -6 L-24 0 Z", fill: c.dirt }, g);
+      el("rect", { x: -18, y: -8, width: 34, height: 8, rx: 4, fill: c.tyre }, g);
+      [-13, -4, 5, 11].forEach(x => el("circle", { cx: x, cy: -4, r: 2.2, fill: c.hub }, g));
+      el("rect", { x: -16, y: -18, width: 30, height: 10, rx: 2, fill: c.yel }, g);
+      el("rect", { x: -2, y: -31, width: 14, height: 13, rx: 2.5, fill: c.yel }, g);
+      el("rect", { x: .5, y: -28.5, width: 9, height: 7, rx: 1.2, fill: c.glass }, g);
+      el("rect", { x: -12, y: -24, width: 3, height: 6, rx: 1, fill: c.dark }, g);
+      el("path", { d: "M-16 -12 L-22 -10", stroke: c.dark, "stroke-width": 2.4, "stroke-linecap": "round" }, g);
+      el("path", { d: "M-24 -18 Q-28 -9 -24 0 L-21 0 Q-24 -9 -21 -18 Z", fill: c.yelD }, g);
+    },
+    truck(g, c) {    // dump truck with a load of dirt
+      el("rect", { x: -22, y: -14, width: 44, height: 7, rx: 2, fill: c.dark }, g);
+      el("path", { d: "M-24 -14 L-22 -27 L6 -27 L8 -14 Z", fill: c.org }, g);
+      el("path", { d: "M-20 -27 Q-10 -36 4 -27 Z", fill: c.dirt }, g);
+      el("path", { d: "M10 -14 L10 -27 L18 -27 L23 -19 L23 -14 Z", fill: c.yel }, g);
+      el("path", { d: "M12.5 -25 L17 -25 L20.5 -19.5 L12.5 -19.5 Z", fill: c.glass }, g);
+      [-14, 15].forEach(x => { el("circle", { cx: x, cy: -5, r: 5.5, fill: c.tyre }, g); el("circle", { cx: x, cy: -5, r: 2.2, fill: c.hub }, g); });
+    },
+    cones(g, c, night) {
+      [[-8, 1], [6, .8]].forEach(([x, s]) => { const m = el("g", { transform: `translate(${x} 0) scale(${s})` }, g);
+        el("rect", { x: -6, y: -2, width: 12, height: 2.5, rx: 1, fill: c.org }, m);
+        el("path", { d: "M-4 -2 L-1.3 -14 L1.3 -14 L4 -2 Z", fill: c.org }, m);
+        el("path", { d: "M-2.9 -7 L2.9 -7 L2.4 -9.5 L-2.4 -9.5 Z", fill: night ? "#B9B4C4" : "#fff" }, m); });
+    },
+    barrier(g, c, night) {   // striped road barrier
+      el("path", { d: "M-12 0 L-12 -12 M12 0 L12 -12", stroke: c.dark, "stroke-width": 2, "stroke-linecap": "round" }, g);
+      el("rect", { x: -16, y: -17, width: 32, height: 7, rx: 1.5, fill: night ? "#B9B4C4" : "#fff" }, g);
+      el("path", { d: "M-14 -10 L-9 -17 M-6 -10 L-1 -17 M2 -10 L7 -17 M10 -10 L15 -17", stroke: c.org, "stroke-width": 3 }, g);
+      if (night) el("circle", { class: "nightDot", cx: -12, cy: -19, r: 1.8, fill: "#FFC857" }, g);
+    }
+  };
   // Water and small cliffs fill the spaces between the rows, so the road has a reason to wind around them.
   function buildTerrain(g, W, night, rows, pockets, rnd) {
     const shapes = [], spots = [];
     let capN = 0;
     const P = ([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`;
+    // the lowest lake becomes a construction site, when there is more than one lake on the screen
+    const siteAt = pockets.length >= 3 ? (pockets.length - 1) - ((pockets.length - 1) % 2) : -1;
     pockets.forEach((pk, i) => {
-      const water = i % 2 === 0, mt = 34, mb = water ? 34 : 52, edge = pk.dir > 0 ? -40 : W + 40;
+      const site = i === siteAt, water = i % 2 === 0, mt = 34, mb = water ? 34 : 52, edge = pk.dir > 0 ? -40 : W + 40;
       // water runs off the screen edge like a river, and the cliff runs off the edge too
       const keep = () => true, lift = water ? 12 : 0;
       const wob = (x, ph) => water ? 6 * Math.sin(x / 75 + ph) + 2 * Math.sin(x / 38 + ph * 2) : 0;
@@ -1292,7 +1358,21 @@
       d += ` C${(a[0] + ck).toFixed(1)} ${a[1].toFixed(1)} ${(b[0] + ck).toFixed(1)} ${b[1].toFixed(1)} ${P(b)} L` + botRow.map(P).join(" L");
       d += ` L${P([edge, bN[1]])} Z`;
       let hit;
-      if (water) {
+      if (site) {
+        // a dug-out patch of dirt with tyre tracks, fenced with an orange and white safety edge
+        el("path", { d, fill: "none", stroke: night ? "#2F3C62" : "#EADBAE", "stroke-width": 12, "stroke-linejoin": "round" }, g);
+        hit = el("path", { d, fill: night ? "#4A4152" : "#D8AC74" }, g);
+        const cid = "siteClip" + i, cp = el("clipPath", { id: cid }, g); el("path", { d }, cp);
+        const pg = el("g", { "clip-path": `url(#${cid})` }, g), tb = hit.getBBox();
+        for (let k = 0; k < Math.max(3, Math.round(tb.width / 80)); k++)
+          el("ellipse", { cx: (tb.x + rnd() * tb.width).toFixed(1), cy: (tb.y + rnd() * tb.height).toFixed(1), rx: (20 + rnd() * 36).toFixed(1), ry: (6 + rnd() * 8).toFixed(1),
+            fill: k % 2 ? (night ? "#544A5C" : "#E4BE8C") : (night ? "#433B4C" : "#C99A62"), opacity: .8 }, pg);
+        for (let k = 0; k < 2; k++) { const yy = tb.y + tb.height * (.45 + k * .25);   // tyre tracks
+          el("path", { d: `M${tb.x - 10} ${yy.toFixed(1)} Q${(tb.x + tb.width / 2).toFixed(1)} ${(yy - 10 + k * 18).toFixed(1)} ${(tb.x + tb.width + 10).toFixed(1)} ${yy.toFixed(1)}`, fill: "none",
+            stroke: night ? "#3B3444" : "#BE8E58", "stroke-width": 5, "stroke-dasharray": "3 3", opacity: .55 }, pg); }
+        el("path", { d, fill: "none", stroke: night ? "#B9B4C4" : "#fff", "stroke-width": 4, "stroke-linejoin": "round" }, g);
+        el("path", { d, fill: "none", stroke: night ? "#8C5A44" : "#F28C38", "stroke-width": 4, "stroke-dasharray": "9 9", "stroke-linejoin": "round" }, g);
+      } else if (water) {
         el("path", { d, fill: "none", stroke: night ? "#2F3C62" : "#EADBAE", "stroke-width": 12, "stroke-linejoin": "round" }, g);
         hit = el("path", { d, fill: night ? "#284270" : "#5DB4DD" }, g);
         el("path", { d, fill: "none", stroke: night ? "#33558A" : "#8ACDEA", "stroke-width": 3, "stroke-linejoin": "round" }, g);
@@ -1319,6 +1399,33 @@
       cand.sort((p, q) => q.r - p.r || Math.abs(p.x - W / 2) - Math.abs(q.x - W / 2));
       const used = [];
       const take = (minR, gap) => { const c = cand.find(c => c.r >= minR && used.every(u => (u.x - c.x) ** 2 + (u.y - c.y) ** 2 > gap * gap)); if (c) used.push(c); return c; };
+      if (site) {
+        // machines spread across the site, left to right, each in the roomiest spot of its own slice and sat on the ground
+        const order = ["barrier", "digger", "crane", "truck", "dozer", "cones"], c = SITE(night);
+        const lo = Math.max(bb.x, 14), hi = Math.min(bb.x + bb.width, W - 14), n = Math.max(3, Math.min(order.length, Math.floor((hi - lo) / 62)));
+        const pick = n >= 6 ? order : n === 5 ? ["digger", "cones", "crane", "truck", "dozer"] : n === 4 ? ["digger", "crane", "truck", "dozer"] : ["digger", "crane", "dozer"];
+        const sw = (hi - lo) / pick.length;
+        // [left, right, height] of each machine around where it stands
+        const size = { crane: [-28, 54, 92], digger: [-20, 44, 36], dozer: [-36, 16, 32], truck: [-24, 23, 34], cones: [-14, 10, 15], barrier: [-16, 16, 20] };
+        // the tallest open column of ground near the middle of each slice: stand the machine on its bottom edge, shrunk to fit, never overlapping its neighbour
+        const column = x => { const ys = []; for (let y = bb.y; y <= bb.y + bb.height; y += 2) if (inside(x, y)) ys.push(y); return ys.length ? [ys[0], ys[ys.length - 1]] : null; };
+        let prevRight = -Infinity;
+        pick.forEach((kind, k) => {
+          const [l, r, h] = size[kind], mid = lo + sw * (k + .5);
+          let best = null;
+          for (let x = lo + sw * k; x <= lo + sw * (k + 1); x += 4) {
+            const col = column(x); if (!col) continue;
+            const gy = col[1] - 7, sc = Math.min(1, (gy - col[0] - 6) / h, sw * 1.1 / (r - l));
+            if (sc < .35 || x + l * sc < prevRight + 4) continue;
+            const score = sc * 100 - Math.abs(x - mid) * .15;
+            if (!best || score > best.score) best = { x, gy, sc, score };
+          }
+          if (!best) return;
+          prevRight = best.x + r * best.sc;
+          SITE_ITEMS[kind](el("g", { transform: `translate(${best.x.toFixed(1)} ${best.gy.toFixed(1)}) scale(${best.sc.toFixed(2)})` }, g), c, night);
+        });
+        return;
+      }
       const big = take(18, 0);
       if (big) spots.push({ water, x: big.x, y: big.y });
       if (big && !water) used.push({ x: big.x, y: big.y - 25 }, { x: big.x, y: big.y - 50 });   // keep the cactus (and owl) clear
