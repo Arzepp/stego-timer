@@ -1758,8 +1758,7 @@
     terr.spots.forEach(sp => {
       const lg = el("g", { transform: `translate(${sp.x.toFixed(1)} ${(sp.y + (sp.water ? 0 : 10)).toFixed(1)}) scale(.8)` }, g);
       if (sp.water) {
-        if (night) el("path", { d: "M2 -10 A6 6 0 1 0 5 1 A4.8 4.8 0 1 1 2 -10 Z", fill: "#FFE9A8", opacity: .55, transform: "scale(1.9)" }, lg);
-        else { el("path", { d: "M-8 0 Q-4 -3 0 0 Q4 3 8 0", stroke: "#fff", "stroke-width": 2, fill: "none", "stroke-linecap": "round" }, lg); seaweed(el("g", { transform: "translate(16 0)" }, lg), night); }
+        if (!night) { el("path", { d: "M-8 0 Q-4 -3 0 0 Q4 3 8 0", stroke: "#fff", "stroke-width": 2, fill: "none", "stroke-linecap": "round" }, lg); seaweed(el("g", { transform: "translate(16 0)" }, lg), night); }   // no moon reflection at bedtime (Alex found it confusing)
       } else { // big cactus; by day it has a pink flower, at bedtime the sleepy owl perches on top
         const cc = night ? "#46685A" : "#5FA85A", rib = night ? "#3A5A4D" : "#4E9449";
         el("path", { d: "M-4 -12 L-11 -12 Q-14 -12 -14 -16 L-14 -24", stroke: cc, "stroke-width": 6, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, lg);
