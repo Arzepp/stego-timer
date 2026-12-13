@@ -260,7 +260,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 36</div>
+    <div id="ver">version 37</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -1022,8 +1022,11 @@
     }
   };
   let lastDream = "";
+  const DREAM_SCALE = 1.7;   // how big the dream bubble (and what's in it) is drawn
   function dreamBubble(parent, tx, ty, trail) {
-    const outer = el("g", { transform: `translate(${tx} ${ty})` }, parent);
+    // grow the bubble up from its bottom so the little trail of dots still leads into it
+    const S = DREAM_SCALE, ax = -10, ay = -62;
+    const outer = el("g", { transform: `translate(${tx} ${ty}) translate(${ax} ${ay}) scale(${S}) translate(${-ax} ${-ay})` }, parent);
     const dream = el("g", { class: "dream" }, outer);
     [[-34, -80, 13], [-20, -91, 16], [0, -91, 15], [15, -80, 12], [-12, -73, 15], [5, -74, 13], [-29, -72, 11]].forEach(([x, y, r]) => el("circle", { cx: x, cy: y, r, fill: "#fff" }, dream));
     const choices = Object.keys(DREAMS).filter(k => k !== lastDream);
@@ -1031,6 +1034,19 @@
     document.body.dataset.dream = lastDream;
     DREAMS[lastDream](dream);
     trail.forEach(([x, y, r]) => el("circle", { cx: x, cy: y, r, fill: "#fff" }, parent));
+    // if the bigger bubble would poke off the side or top of the screen, slide it back on
+    const m = outer.getScreenCTM && outer.getScreenCTM();
+    if (m) {
+      const pt = (x, y) => ({ x: m.a * x + m.c * y + m.e, y: m.b * x + m.d * y + m.f });
+      const a = pt(-48, -108), b = pt(28, -58), pad = 6, k = Math.abs(m.a) / S || 1;
+      let dx = 0, dy = 0;
+      if (Math.max(a.x, b.x) > innerWidth - pad) dx = innerWidth - pad - Math.max(a.x, b.x);
+      if (Math.min(a.x, b.x) + dx < pad) dx = pad - Math.min(a.x, b.x);
+      if (Math.min(a.y, b.y) < pad) dy = pad - Math.min(a.y, b.y);
+      // when it has to slide sideways, lift it above the bed too so it doesn't cover the sleeper
+      const lift = dx ? Math.min(0, -104 - (ty + ay + S * (-58 - ay))) : 0;
+      if (dx || dy) outer.setAttribute("transform", `translate(${dx / k} ${dy / k + lift}) ` + outer.getAttribute("transform"));
+    }
   }
   const SPOTS = {
     bed(g, kind, C, preview) {
@@ -1372,7 +1388,7 @@
     terr.spots.forEach(sp => {
       const lg = el("g", { transform: `translate(${sp.x.toFixed(1)} ${(sp.y + (sp.water ? 0 : 10)).toFixed(1)}) scale(.8)` }, g);
       if (sp.water) {
-        if (night) el("path", { d: "M2 -10 A6 6 0 1 0 5 1 A4.8 4.8 0 1 1 2 -10 Z", fill: "#FFE9A8", opacity: .55 }, lg);
+        if (night) el("path", { d: "M2 -10 A6 6 0 1 0 5 1 A4.8 4.8 0 1 1 2 -10 Z", fill: "#FFE9A8", opacity: .55, transform: "scale(1.9)" }, lg);
         else { el("path", { d: "M-8 0 Q-4 -3 0 0 Q4 3 8 0", stroke: "#fff", "stroke-width": 2, fill: "none", "stroke-linecap": "round" }, lg); el("path", { d: "M12 -1 a6 4 0 1 0 6 -4 L12 -1 Z", fill: "#6BBF59" }, lg); }
       } else { // big cactus; by day it has a pink flower, at bedtime the sleepy owl perches on top
         const cc = night ? "#46685A" : "#5FA85A", rib = night ? "#3A5A4D" : "#4E9449";
@@ -1391,7 +1407,7 @@
     const area = W * H / 1e5;
     if (night) {
       place(Math.round(area * 4), 34, 14, 70, H - 110, (x, y) => {
-        const c = el("circle", { class: "nightDot", cx: x.toFixed(1), cy: y.toFixed(1), r: (1 + rnd() * 1.2).toFixed(1), fill: "#FFF3D6" }, g);
+        const c = el("circle", { class: "nightDot", cx: x.toFixed(1), cy: y.toFixed(1), r: (1.8 + rnd() * 1.6).toFixed(1), fill: "#FFF3D6" }, g);
         c.style.animationDelay = (-rnd() * 6).toFixed(1) + "s";
       });
     } else {
@@ -1417,7 +1433,8 @@
     const shapes = settings.bedtime ? starShapes : pathPlantShapes, n = 17;   // evenly spaced, the last one a little before the finish
     for (let i = 0; i < n; i++) {
       const L = pathLen * (i + 1) / (n + 1), pt = pathEl.getPointAtLength(L);
-      const pg = el("g", { class: "plant" }, el("g", { transform: `translate(${pt.x} ${pt.y + 8}) scale(.8)` }, g));
+      const sc = settings.bedtime ? 1.35 : .8;   // night-time stars and moons are drawn bigger
+      const pg = el("g", { class: "plant" }, el("g", { transform: `translate(${pt.x} ${pt.y + 8 * sc / .8}) scale(${sc})` }, g));
       shapes[i % shapes.length](pg);
       pathFood.push({ L, g: pg });
     }
