@@ -215,7 +215,7 @@
   })();
 </script>
 
-  <svg id="pathSvg" aria-hidden="true"><g id="pathDeco"></g><g id="pathRoad"></g><g id="pathSteps"></g><g id="pathFood"></g><g id="pathDest"></g><g id="pathWalker"></g></svg>
+  <svg id="pathSvg" aria-hidden="true"><g id="pathDeco"></g><g id="pathRoad"></g><g id="pathRail"></g><g id="pathSteps"></g><g id="pathFood"></g><g id="pathDest"></g><g id="pathWalker"></g></svg>
   <div id="stage">
     <svg id="svg" viewBox="-8 -8 416 416" aria-label="Stegosaurus timer">
       <g id="sky"></g>
@@ -291,7 +291,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 41</div>
+    <div id="ver">version 42</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -1243,7 +1243,8 @@
     stroke(night ? "rgba(255,243,214,.35)" : "rgba(255,255,255,.95)", 3, { "stroke-dasharray": "2 14" });
     pathEl = stroke("none", 1); pathLen = pathEl.getTotalLength();
     buildPathSteps(night);
-    buildPathDeco(W, H, top, bottom, night, rows, pockets);
+    const rail = railLine(W, H, top, bottom, rows, pockets, passes % 2 === 1);
+    buildPathDeco(W, H, top, bottom, night, rows, pockets, rail);
     buildPathFood(); buildPathDest();
   }
   // Quiet, still scenery in the empty space: grass tufts and pebbles, plus soft clouds by day or faint dots at night.
@@ -1503,12 +1504,12 @@
     el("path", { d: "M-7 1 Q0 -1.5 7 1", stroke: night ? "rgba(255,243,214,.25)" : "rgba(255,255,255,.7)", "stroke-width": 1.4, fill: "none", "stroke-linecap": "round" }, g);
   };
   // Water and small cliffs fill the spaces between the rows, so the road has a reason to wind around them.
-  function buildTerrain(g, W, night, rows, pockets, rnd) {
+  function buildTerrain(g, W, night, rows, pockets, rnd, rail) {
     const shapes = [], spots = [];
-    let capN = 0, siteTruckSpeed = 0;
+    let capN = 0, siteTruckSpeed = 0, siteRail = null;
+    const nearRail = (x, y, r) => rail.pts.some(p => (p.x - x) ** 2 + (p.y - y) ** 2 < r * r);
     const P = ([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`;
-    // the lowest lake becomes a construction site, when there is more than one lake on the screen
-    const siteAt = pockets.length >= 3 ? (pockets.length - 1) - ((pockets.length - 1) % 2) : -1;
+    const siteAt = siteIndex(pockets);
     pockets.forEach((pk, i) => {
       const site = i === siteAt, water = i % 2 === 0, mt = 34, mb = water ? 34 : 52, edge = pk.dir > 0 ? -40 : W + 40;
       // water runs off the screen edge like a river, and the cliff runs off the edge too
@@ -1554,6 +1555,7 @@
             stroke: night ? "#3B3444" : "#BE8E58", "stroke-width": 5, "stroke-dasharray": "3 3", opacity: .55 }, pg); }
         el("path", { d, fill: "none", stroke: night ? "#B9B4C4" : "#fff", "stroke-width": 4, "stroke-linejoin": "round" }, g);
         el("path", { d, fill: "none", stroke: night ? "#8C5A44" : "#F28C38", "stroke-width": 4, "stroke-dasharray": "9 9", "stroke-linejoin": "round" }, g);
+        siteRail = { g: el("g", {}, g), hit };   // the train track runs through the site, under the machines and the truck
       } else if (water) {
         el("path", { d, fill: "none", stroke: night ? "#2F3C62" : "#EADBAE", "stroke-width": 12, "stroke-linejoin": "round" }, g);
         hit = el("path", { d, fill: night ? "#284270" : "#5DB4DD" }, g);
@@ -1571,13 +1573,14 @@
             fill: k % 2 ? (night ? "#45456A" : "#E6D1AA") : (night ? "#34345A" : "#CCAE80"), opacity: .7 }, pg);
         el("path", { d, fill: "none", stroke: night ? "#4A4A70" : "#EEDDBC", "stroke-width": 3, "stroke-linejoin": "round" }, g);
       }
+      hit._kind = site ? "site" : water ? "water" : "mesa";
       shapes.push(hit);
       // inside points, with how much room each has
       const bb = hit.getBBox(), cand = [];
       const inside = (x, y) => hit.isPointInFill(new DOMPoint(x, y));
       const room = (x, y) => { let r = 0; for (let q = 6; q <= 60; q += 6) { for (let k = 0; k < 8; k++) if (!inside(x + Math.cos(k * .785) * q, y + Math.sin(k * .785) * q)) return r; r = q; } return r; };
       for (let x = Math.max(bb.x, 8); x < Math.min(bb.x + bb.width, W - 8); x += 10)
-        for (let y = bb.y; y < bb.y + bb.height; y += 6) if (inside(x, y)) { const r = room(x, y); if (r >= 12) cand.push({ x, y, r }); }
+        for (let y = bb.y; y < bb.y + bb.height; y += 6) if (inside(x, y) && !nearRail(x, y, 24)) { const r = room(x, y); if (r >= 12) cand.push({ x, y, r }); }
       cand.sort((p, q) => q.r - p.r || Math.abs(p.x - W / 2) - Math.abs(q.x - W / 2));
       const used = [];
       const take = (minR, gap) => { const c = cand.find(c => c.r >= minR && used.every(u => (u.x - c.x) ** 2 + (u.y - c.y) ** 2 > gap * gap)); if (c) used.push(c); return c; };
@@ -1587,8 +1590,22 @@
         let pick = room < 250 ? ["works", "crane"] : room < 600 ? ["works", "crane", "cones"] : ["works", "cones", "crane", "barrier"];
         // [left, right, height] of each machine around where it stands
         const size = { crane: [-54, 56, 92], works: [-130, 50, 42], truck: [-50, 40, 45], cones: [-14, 10, 15], barrier: [-16, 16, 20] };
-        const total = pick.reduce((p, k) => p + size[k][1] - size[k][0], 0), slots = []; let sx0 = lo;
-        pick.forEach(k => { const w = room * (size[k][1] - size[k][0]) / total; slots.push([sx0, sx0 + w]); sx0 += w; });
+        // a clear strip where the train track crosses the site: the machines share out the ground either side of it
+        const onSite = rail.pts.filter(p => inside(p.x, p.y)).map(p => p.x);
+        const gap = onSite.length ? [Math.max(lo, Math.min(...onSite) - 18), Math.min(hi, Math.max(...onSite) + 18)] : null, gapW = gap ? Math.max(0, gap[1] - gap[0]) : 0;
+        const total = pick.reduce((p, k) => p + size[k][1] - size[k][0], 0), slots = [], wOf = k => size[k][1] - size[k][0];
+        // machines in order, the first few left of the track and the rest right of it, split so they need to shrink the least
+        const sides = gap ? [[lo, gap[0]], [gap[1], hi]] : [[lo, hi]];
+        let split = pick.length;
+        if (gap) {
+          const fit = k => { const a = pick.slice(0, k).reduce((p, q) => p + wOf(q), 0), b = total - a; return Math.min(a ? (gap[0] - lo) / a : 1e9, b ? (hi - gap[1]) / b : 1e9); };
+          for (let k = 0; k <= pick.length; k++) if (fit(k) > fit(split)) split = k;
+        }
+        [pick.slice(0, split), pick.slice(split)].forEach((ks, side) => {
+          if (!ks.length) return;
+          const [a, b] = sides[side], sum = ks.reduce((p, q) => p + wOf(q), 0); let x0 = a;
+          ks.forEach(k => { const w = (b - a) * wOf(k) / sum; slots.push([x0, x0 + w]); x0 += w; });
+        });
         const moving = !night && !matchMedia("(prefers-reduced-motion: reduce)").matches;
         // the tallest open column of ground near the middle of each slice: stand the machine on its bottom edge, shrunk to fit, never overlapping its neighbour
         const column = x => { const ys = []; for (let y = bb.y; y <= bb.y + bb.height; y += 2) if (inside(x, y)) ys.push(y); return ys.length ? [ys[0], ys[ys.length - 1]] : null; };
@@ -1603,8 +1620,11 @@
           let best = null;
           for (let x = s0 - l * .3; x <= s1 - r * .3; x += 4) {
             const col = column(x); if (!col) continue;
-            const gy = col[1] - lift, sc = Math.min(1, (gy - col[0] - 6) / h, (s1 - s0) * 1.1 / (r - l));
+            const gy = col[1] - lift;
+            let sc = Math.min(1, (gy - col[0] - 6) / h, (s1 - s0) * 1.1 / (r - l));
+            if (gap) sc = Math.min(sc, x < gap[0] ? (gap[0] - x) / r : x > gap[1] ? (x - gap[1]) / -l : 0, (x - Math.max(prevRight + 4, lo - 4)) / -l);   // shrink to fit beside the track
             if (sc < .35 || x + l * sc < Math.max(prevRight + 4, lo - 4)) continue;
+            if (gap && x + l * sc < gap[1] && x + r * sc > gap[0]) continue;   // keep off the track
             const score = sc * 100 - Math.abs(x - mid) * .15;
             if (!best || score > best.score) best = { x, gy, sc, score };
           }
@@ -1620,6 +1640,7 @@
           if (moving) { siteAnims.push({ node, f: pose }); startSiteLoop(); }
           else pose({ crane: 1.5, works: 0 }[kind]);   // parked for the night
         });
+        if (gap) { blocked.push(gap); spans.push(gap); }
         { // traffic cones dotted along the ground line in the gaps between the machines
           const c2 = SITE(night);
           for (let x = lo + 10, k = 0; x < hi - 10; x += 4) {
@@ -1741,16 +1762,143 @@
         }
       }
     });
-    return { shapes, spots };
+    return { shapes, spots, siteRail };
   }
-  function buildPathDeco(W, H, top, bottom, night, rows, pockets) {
+  // the lowest lake becomes a construction site, when there is more than one lake on the screen
+  const siteIndex = pockets => pockets.length >= 3 ? (pockets.length - 1) - ((pockets.length - 1) % 2) : -1;
+  // The train line: a gently curving track from off the top left of the screen to off the bottom right. It crosses every
+  // space between the rows (a bridge over the lake, across the mesa, through a clear strip of the building site) and the road between them.
+  function railLine(W, H, top, bottom, rows, pockets, destRight) {
+    // it leaves below the last row; when the finish is at the bottom right, it leaves through the side of the lowest cliff instead, clear of the finish and the Start button
+    const yOf = i => rows[i][0][1], n = rows.length;
+    const S = [-40, Math.max(30, top - 40)], E = destRight ? [W + 40, (yOf(n - 2) + yOf(n - 1)) / 2 + (yOf(1) - yOf(0)) * .18] : [W + 40, bottom + 70];
+    const way = [S];
+    pockets.forEach((pk, i) => {
+      const yc = (rows[i][0][1] + rows[i + 1][0][1]) / 2, f = (yc - S[1]) / (E[1] - S[1]);
+      let x = S[0] + f * (E[0] - S[0]) + (i % 2 ? -1 : 1) * W * .06;   // swaying a little either side of the straight line
+      const m = i === siteIndex(pockets) ? 110 : 60;   // not round the rounded end of the lake or cliff; on the building site, leave the crane room by the end
+      x = pk.dir > 0 ? Math.min(x, pk.xa - m) : Math.max(x, pk.xa + m);
+      x = Math.min(x, way[i][0] + (yc - way[i][1]) * 1.3);   // steep enough to cross each road row, not run along it
+      way.push([x, yc]);
+    });
+    way.push(E);
+    // run on past both ends, so the whole train can wait out of sight
+    const ext = (a, b, k) => { const dx = a[0] - b[0], dy = a[1] - b[1], m = Math.hypot(dx, dy) || 1; return [a[0] + dx / m * k, a[1] + dy / m * k]; };
+    way.unshift(ext(way[0], way[1], 130)); way.push(ext(way[way.length - 1], way[way.length - 2], 130));
+    // a smooth curve through every point (Catmull-Rom)
+    const P = ([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`;
+    let d = `M${P(way[0])}`;
+    for (let i = 0; i < way.length - 1; i++) {
+      const a = way[Math.max(0, i - 1)], b = way[i], c = way[i + 1], e = way[Math.min(way.length - 1, i + 2)];
+      d += ` C${P([b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6])} ${P([c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6])} ${P(c)}`;
+    }
+    const line = el("path", { d, fill: "none" }, $("pathRail")), len = line.getTotalLength(), pts = [];
+    for (let L = 0; L <= len; L += 2) { const p = line.getPointAtLength(L); pts.push({ x: p.x, y: p.y, d: L }); }
+    pts.forEach((p, j) => { const q = pts[Math.min(pts.length - 1, j + 1)], o = pts[Math.max(0, j - 1)], m = Math.hypot(q.x - o.x, q.y - o.y) || 1; p.tx = (q.x - o.x) / m; p.ty = (q.y - o.y) / m; });
+    line.remove();
+    return { pts, len, way };
+  }
+  // A little steam train, side on, wheels on the rails at (0,0), facing right: engine in front, two carriages behind.
+  function drawTrain(g, night) {
+    const C = night
+      ? { red: "#8C4A52", redD: "#6E3A44", dark: "#2B2B40", blue: "#4A5A8A", blueD: "#3B4970", yel: "#8D7F55", yelD: "#6E6345", win: "#FFE08A", hub: "#55556E" }
+      : { red: "#E8504A", redD: "#C23B36", dark: "#3A3E45", blue: "#4A90D9", blueD: "#3A76B8", yel: "#F6BE3C", yelD: "#D99A1E", win: "#DFF4FC", hub: "#A9B0B8" };
+    const wheel = (p, x, r = 3.4) => { el("circle", { cx: x, cy: -3.2, r, fill: C.dark }, p); el("circle", { cx: x, cy: -3.2, r: r * .4, fill: C.hub }, p); };
+    // engine
+    const eng = el("g", {}, g);
+    if (night) { // the small front light shines ahead along the track
+      el("path", { d: "M19 -13 L62 -24 Q66 -13 62 -2 Z", fill: "#FFE9A8", opacity: .22 }, eng);
+      el("circle", { cx: 18.5, cy: -13, r: 6, fill: "#FFE9A8", opacity: .35 }, eng);
+    }
+    el("rect", { x: -17, y: -8, width: 36, height: 4, rx: 1.5, fill: C.dark }, eng);
+    el("path", { d: "M19 -8 L23.5 -1.5 L19 -1.5 Z", fill: C.dark }, eng);   // cow catcher
+    el("rect", { x: -3, y: -19, width: 20, height: 12, rx: 5, fill: C.red }, eng);
+    el("rect", { x: 15, y: -18, width: 3.5, height: 10, rx: 1.5, fill: C.redD }, eng);
+    el("rect", { x: 2, y: -19, width: 2.2, height: 12, fill: C.yel }, eng);
+    el("path", { d: "M9 -19 L9.5 -25 L8 -27.5 L15 -27.5 L13.5 -25 L14 -19 Z", fill: C.dark }, eng);   // chimney
+    el("rect", { x: -17, y: -26, width: 15, height: 19, rx: 2.5, fill: C.red }, eng);   // cab
+    el("rect", { x: -19, y: -29, width: 19, height: 4, rx: 2, fill: C.redD }, eng);
+    el("rect", { x: -13.5, y: -23, width: 8, height: 7, rx: 1.5, fill: C.win }, eng);
+    el("circle", { cx: 18.5, cy: -13, r: 2.3, fill: night ? "#FFF6D0" : "#FFE08A", stroke: C.dark, "stroke-width": .8 }, eng);
+    [-11, -2.5, 8].forEach(x => wheel(eng, x, x < 0 && x > -5 ? 3.4 : 3.6));
+    const puffs = night ? [] : [0, 1, 2].map(() => el("circle", { cx: 0, cy: 0, r: 2, fill: "#fff" }, eng));
+    // carriages
+    const car = (body, roof) => {
+      const c = el("g", {}, g);
+      el("rect", { x: -13, y: -8, width: 26, height: 4, rx: 1.5, fill: C.dark }, c);
+      el("rect", { x: -13, y: -21, width: 26, height: 14, rx: 3, fill: body }, c);
+      el("rect", { x: -14.5, y: -24, width: 29, height: 4, rx: 2, fill: roof }, c);
+      [-9.5, 1.5].forEach(x => el("rect", { x, y: -18, width: 8, height: 6, rx: 1.5, fill: C.win }, c));
+      el("path", { d: "M-16.5 -7 L-13 -7", stroke: C.dark, "stroke-width": 1.6 }, c);   // coupling
+      [-7.5, 7.5].forEach(x => wheel(c, x, 3.2));
+      return c;
+    };
+    // each part: its node, its length, and how far behind the front of the engine its middle sits
+    return { parts: [{ g: eng, half: 21, back: 21 }, { g: car(C.blue, C.blueD), half: 14, back: 60 }, { g: car(C.yel, C.yelD), half: 14, back: 92 }], puffs, tail: 110 };
+  }
+  // Lay the track (bridge over the water, sleepers off the road, rails right across) and run the train along it, by day and by night.
+  function buildTrain(rail, terr, night) {
+    const g = $("pathRail"); g.innerHTML = "";
+    const { pts, len } = rail, water = terr.shapes.filter(s => s._kind === "water"), site = terr.siteRail;
+    const roadPts = []; for (let L = 0; L <= pathLen; L += 6) roadPts.push(pathEl.getPointAtLength(L));
+    const onRoad = p => roadPts.some(q => (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < 24 * 24);
+    pts.forEach(p => { p.road = onRoad(p); p.wet = water.some(w => w.isPointInFill(new DOMPoint(p.x, p.y))); p.site = !!site && site.hit.isPointInFill(new DOMPoint(p.x, p.y)); });
+    // the bridge reaches a little past the water on both sides, onto the banks
+    const bridge = pts.map((p, j) => pts.slice(Math.max(0, j - 9), j + 10).some(q => q.wet) && !p.road);
+    const runs = flag => { const out = []; let cur = null; pts.forEach((p, j) => { if (flag(p, j)) { if (!cur) out.push(cur = []); cur.push(p); } else cur = null; }); return out; };
+    const line = (ps, off = 0) => "M" + ps.map(p => `${(p.x - p.ty * off).toFixed(1)} ${(p.y + p.tx * off).toFixed(1)}`).join(" L");
+    const col = night
+      ? { bed: "#45486A", sleeper: "#66565E", rail: "#9A9FB8", deck: "#5A4A52", deckD: "#3E3440", pier: "#1E3156", post: "#6E5E66" }
+      : { bed: "#D3C9B8", sleeper: "#9C7350", rail: "#7D848E", deck: "#B98552", deckD: "#8E6440", pier: "#3F8FBF", post: "#E9D2B4" };
+    const trackG = el("g", {}, g), siteG = site ? el("g", {}, site.g) : null;
+    // bridge: posts standing in the water, a wooden deck and a railing along each side
+    runs((p, j) => bridge[j]).forEach(run => {
+      run.forEach((p, k) => { if (k % 13 === 6 && p.wet) el("ellipse", { cx: p.x.toFixed(1), cy: (p.y + 9).toFixed(1), rx: 6, ry: 3, fill: col.pier, opacity: .6 }, trackG); });
+      el("path", { d: line(run), stroke: col.deckD, "stroke-width": 25, fill: "none" }, trackG);
+      el("path", { d: line(run), stroke: col.deck, "stroke-width": 20, fill: "none" }, trackG);
+      [-11, 11].forEach(o => el("path", { d: line(run, o), stroke: col.post, "stroke-width": 2.2, fill: "none", "stroke-linecap": "round" }, trackG));
+    });
+    // gravel bed, off the road and the bridge
+    runs((p, j) => !p.road && !bridge[j]).forEach(run => {
+      const inSite = run.filter(p => p.site), outSite = run.filter(p => !p.site);
+      [[inSite, siteG], [outSite, trackG]].forEach(([ps, pg]) => runs2(ps).forEach(r => el("path", { d: line(r), stroke: col.bed, "stroke-width": 16, fill: "none", "stroke-linecap": "round" }, pg)));
+    });
+    function runs2(ps) { const out = []; let cur = null, last = -9; ps.forEach(p => { if (!cur || p.d - last > 3) out.push(cur = []); cur.push(p); last = p.d; }); return out; }
+    // sleepers, then the two rails on top
+    pts.forEach((p, j) => {
+      if (j % 5 || p.road) return;
+      const pg = p.site ? siteG : trackG;
+      el("path", { d: `M${(p.x - p.ty * 7).toFixed(1)} ${(p.y + p.tx * 7).toFixed(1)} L${(p.x + p.ty * 7).toFixed(1)} ${(p.y - p.tx * 7).toFixed(1)}`, stroke: bridge[j] ? col.deckD : col.sleeper, "stroke-width": 3.2, "stroke-linecap": "round" }, pg);
+    });
+    [[pts.filter(p => p.site), siteG], [pts.filter(p => !p.site), trackG]].forEach(([ps, pg]) => runs2(ps).forEach(r => [-4, 4].forEach(o =>
+      el("path", { d: line(r, o), stroke: col.rail, "stroke-width": 1.8, fill: "none", "stroke-linecap": "round" }, pg))));
+    // the train itself rides above everything on the ground
+    const tg = el("g", {}, g), { parts, puffs, tail } = drawTrain(tg, night);
+    const sc = Math.max(.75, Math.min(1, viewW() / 480));
+    const at = d => pts[Math.max(0, Math.min(pts.length - 1, Math.round(d / 2)))];
+    const place = (head, t) => {
+      parts.forEach(({ g: pg, half, back }) => {
+        const m = head - back * sc, a = at(m + half * sc), b = at(m - half * sc), ang = Math.atan2(a.y - b.y, a.x - b.x) * 180 / Math.PI;
+        pg.setAttribute("transform", `translate(${((a.x + b.x) / 2).toFixed(1)} ${((a.y + b.y) / 2).toFixed(1)}) rotate(${ang.toFixed(1)}) scale(${sc.toFixed(2)}) translate(0 ${(.4 * Math.sin(t * 14 + back)).toFixed(2)})`);
+      });
+      puffs.forEach((c, i) => { const k = (t * .9 + i / 3) % 1; c.setAttribute("cx", (11.5 - k * 16).toFixed(1)); c.setAttribute("cy", (-29 - k * 9).toFixed(1)); c.setAttribute("r", (1.8 + k * 3).toFixed(1)); c.setAttribute("opacity", (.85 * (1 - k)).toFixed(2)); });
+    };
+    // every 30 seconds it comes in from the top left, rolls all the way across and goes off the bottom right
+    const run = len + tail * sc, speed = Math.max(50, run / 16), period = 30;
+    const drive = t => { const k = t % period; place(Math.min(run, k * speed), t); };
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) { siteAnims.push({ node: tg, f: drive }); startSiteLoop(); }
+    else { const w = rail.way[3] || rail.way[2], j = pts.reduce((bj, p, j) => (p.x - w[0]) ** 2 + (p.y - w[1]) ** 2 < (pts[bj].x - w[0]) ** 2 + (pts[bj].y - w[1]) ** 2 ? j : bj, 0); place(pts[j].d + 40, 0); }   // still: waiting on the mesa
+  }
+  function buildPathDeco(W, H, top, bottom, night, rows, pockets, rail) {
     const g = $("pathDeco"); g.innerHTML = "";
     let seed = 7;   // fixed seed: same layout every time, no jumping around
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const pts = [];
     for (let L = 0; L <= pathLen; L += 12) pts.push(pathEl.getPointAtLength(L));
     const taken = [];
-    const terr = buildTerrain(g, W, night, rows, pockets, rnd);
+    const terr = buildTerrain(g, W, night, rows, pockets, rnd, rail);
+    buildTrain(rail, terr, night);
+    rail.pts.forEach((p, j) => { if (j % 3 === 0) pts.push(p); });   // keep grass, pebbles and clouds off the track
     const onLand = (x, y, pad) => terr.shapes.some(t => [[0, 0], [pad, 0], [-pad, 0], [0, pad], [0, -pad - 12]].some(([a, b]) => t.isPointInFill(new DOMPoint(x + a, y + b))));
     const free = (x, y, clear, gapTo) => !onLand(x, y, gapTo + 6) && pts.every(p => (p.x - x) ** 2 + (p.y - y) ** 2 > clear * clear) && taken.every(t => (t.x - x) ** 2 + (t.y - y) ** 2 > (gapTo + t.r) ** 2);
     const place = (n, clear, r, y0, y1, draw) => {
