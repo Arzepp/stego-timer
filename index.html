@@ -291,7 +291,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 40</div>
+    <div id="ver">version 41</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -1944,19 +1944,28 @@
   let nextParty = "", nextSpot = "";
   let lastParty = "", celebToken = 0;
   function pickParty() { return pick(PARTIES.filter(p => p !== lastParty)); }
+  function walkerParty() {
+    if (DINOS[settings.kind]) return "balloons";
+    for (const p in PARTY_FIG) if (PARTY_FIG[p] === settings.kind) return p;
+    return "";
+  }
   function celebrateRandom() {
     lastParty = nextParty || pickParty(); nextParty = "";
     const extra = pick(["confetti", "fireworks"]);
-    document.body.dataset.party = lastParty; document.body.dataset.extra = extra;
-    celebrate(lastParty, extra);
+    // on the path, the walker joins the party it walked to (pirate walking to a monkey -> pirates and monkeys);
+    // a dinosaur walker brings the dino balloons; the same figure twice is just the one party
+    const parties = [lastParty], mine = pathActive() ? walkerParty() : "";
+    if (mine && mine !== lastParty) parties.push(mine);
+    document.body.dataset.party = parties.join(" "); document.body.dataset.extra = extra;
+    celebrate(parties, extra);
   }
-  window.__celebrate = (s, x) => { document.body.dataset.party = s; celebrate(s, x); };
+  window.__celebrate = (s, x) => { document.body.dataset.party = [].concat(s).join(" "); celebrate(s, x); };
   function stopCelebration() {
     celebToken++;
     const cv = $("confetti"); cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); cv.style.display = "none";
   }
-  function celebrate(style, extra = "") {
-    const my = ++celebToken;
+  function celebrate(style, extra = "") {   // style: one party name, or a list of them to run together
+    const my = ++celebToken, styles = [].concat(style), has = s => styles.includes(s);
     const cv = $("confetti"), ctx = cv.getContext("2d");
     cv.style.display = "block";
     const dpr = window.devicePixelRatio || 1, W = viewW(), H = viewH();
@@ -1967,7 +1976,7 @@
     const r = $("stage").getBoundingClientRect(), mid = toView(r.left + r.width / 2, r.top + r.height / 2), ox = r.width ? mid.x : W / 2, oy = r.height ? mid.y : H * .45;
     const END = 16000, FADE = 1000;     // every celebration runs 16 s, fading out over the last second
     const bits = [];
-    const n = style === "confetti" || extra === "confetti" ? (reduce ? 30 : extra ? 110 : 160) : 0;
+    const n = has("confetti") || extra === "confetti" ? (reduce ? 30 : extra ? 110 : 160) : 0;
     [0, 4000, 8000].forEach(born => {
       for (let i = 0; i < n; i++) {
         const a = -Math.PI / 2 + (Math.random() - .5) * Math.PI * 1.3, sp = 4 + Math.random() * 6;
@@ -1976,7 +1985,7 @@
       }
     });
     const balloons = [];
-    const nb = style === "balloons" ? (reduce ? 4 : 16) : 0;
+    const nb = has("balloons") ? (reduce ? 4 : 16) : 0;
     for (let i = 0; i < nb; i++) {
       const w = 34 + Math.random() * 12;
       balloons.push({ x: W * (i + .5) / nb + (Math.random() - .5) * 30, y: -w * 3.2, w, delay: Math.random() * 1400 + (i % 2 ? 6000 : 0),
@@ -2043,12 +2052,12 @@
     };
     // fireworks
     const rockets = [], sparks = [];
-    if (style === "fireworks" || extra === "fireworks") for (let i = 0; i < (reduce ? 5 : extra ? 12 : 16); i++)
+    if (has("fireworks") || extra === "fireworks") for (let i = 0; i < (reduce ? 5 : extra ? 12 : 16); i++)
       rockets.push({ x0: W * (.15 + Math.random() * .7), y1: H * (.1 + Math.random() * .3), delay: i * (reduce ? 2200 : 820) + Math.random() * 300,
         dur: 800 + Math.random() * 300, col: cols[(i * 3 + 2) % cols.length], col2: cols[(i * 5 + 4) % cols.length], boom: false });
     // swinging monkeys
     const monkeys = [];
-    if (style === "monkeys") [[.18, .32], [.36, .17], [.64, .19], [.82, .34]].slice(0, reduce ? 2 : 4)
+    if (has("monkeys")) [[.18, .32], [.36, .17], [.64, .19], [.82, .34]].slice(0, reduce ? 2 : 4)
       .forEach(([fx, fl], i) => monkeys.push({ x: W * fx, len: H * fl + 40, phase: i * 1.4, delay: i * 250,
         hat: ["#E85D75", "#3FA7D6", "#F6C445", "#8E6CE0"][i], pom: ["#F6C445", "#F6C445", "#E85D75", "#5DBB63"][i] }));
     const qpt = (u, a, c, b) => (1 - u) * (1 - u) * a + 2 * u * (1 - u) * c + u * u * b;
@@ -2080,7 +2089,7 @@
     };
     // costumed crabs zigzagging up the screen
     const crabs = [];
-    if (style === "crabs") {
+    if (has("crabs")) {
       const nc = reduce ? 5 : 14;
       for (let i = 0; i < nc; i++) crabs.push({ x0: W * (.15 + Math.random() * .7), delay: i * (reduce ? 1500 : 560) + Math.random() * 300,
         speed: 80 + Math.random() * 30, amp: 28 + Math.random() * 32, per: 1700 + Math.random() * 900, ph: Math.random() * 6,
@@ -2146,7 +2155,7 @@
     const Rc = (x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); };
 
     // ---- pirates: a ship sailing across on waves, firing gold coins ----
-    const pirates = style === "pirates" ? { coins: [], next: 900, skins: [pick(SKINS), pick(SKINS)] } : null;
+    const pirates = has("pirates") ? { coins: [], next: 900, skins: [pick(SKINS), pick(SKINS)] } : null;
     const drawWaves = (wy, col, off, r) => {
       ctx.fillStyle = col; ctx.beginPath();
       for (let x = -2 * r + (off % (2 * r)); x < W + 2 * r; x += 2 * r) { ctx.moveTo(x + r, wy); ctx.arc(x, wy, r, 0, Math.PI, true); }
@@ -2181,7 +2190,7 @@
 
     // ---- ballerinas: pirouetting on tiptoe with sparkles ----
     const ballerinas = [], sparkles = [];
-    if (style === "ballerinas") {
+    if (has("ballerinas")) {
       const nbal = reduce ? 2 : 4;
       for (let i = 0; i < nbal; i++) ballerinas.push({ fx: (i + .5) / nbal, base: H * (.6 + (i % 2) * .16), ph: Math.random() * 6, delay: i * 350,
         skin: SKINS[(i + Math.floor(Math.random() * 4)) % 4], hair: ["#3B2A20", "#E0B04A", "#7A4B2E", "#1F2A33"][i % 4],
@@ -2210,7 +2219,7 @@
 
     // ---- elves: hopping across carrying presents ----
     const elves = [];
-    if (style === "elves") for (let i = 0; i < (reduce ? 4 : 11); i++) elves.push({ dir: i % 2 ? -1 : 1, delay: i * (reduce ? 2600 : 1050) + Math.random() * 300,
+    if (has("elves")) for (let i = 0; i < (reduce ? 4 : 11); i++) elves.push({ dir: i % 2 ? -1 : 1, delay: i * (reduce ? 2600 : 1050) + Math.random() * 300,
       speed: 70 + Math.random() * 30, lane: H * (.48 + Math.random() * .4), hopH: 22 + Math.random() * 18, hopP: 520 + Math.random() * 160,
       skin: SKINS[i % 4], present: ["#E85D75", "#3FA7D6", "#8E6CE0", "#F28C38"][i % 4], ph: Math.random() });
     const drawElf = (x, y, dir, e, squash) => {
@@ -2233,7 +2242,7 @@
     };
     // ---- bath: rubber-duck parade ----
     const ducks = [];
-    if (style === "ducks") for (let r = 0; r < (reduce ? 2 : 4); r++) {
+    if (has("ducks")) for (let r = 0; r < (reduce ? 2 : 4); r++) {
       const dir = r % 2 ? -1 : 1, lane = H * (.5 + r * .13), d0 = r * 2600 + Math.random() * 400, sp = 60 + Math.random() * 20;
       for (let k = 0; k < 5; k++) ducks.push({ dir, lane, delay: d0 + k * 520, speed: sp, s: k === 0 ? 2.4 : 1.5, ph: Math.random() * 6 });
     }
@@ -2258,7 +2267,7 @@
     };
     // ---- bath: crabs in towel turbans riding floatie boats ----
     const boats = [];
-    if (style === "crabboats") {
+    if (has("crabboats")) {
       const BOATS = ["#E85D75", "#3FA7D6", "#F6C445", "#8E6CE0", "#F28C38", "#5DBB63"], TOWELS = ["#7FC8E8", "#F29BB0", "#F6C445", "#B9A7F2", "#fff"];
       for (let i = 0; i < (reduce ? 4 : 10); i++) boats.push({ dir: i % 2 ? -1 : 1, lane: H * (.42 + ((i * 37) % 100) / 100 * .46), delay: i * (reduce ? 2400 : 1050) + Math.random() * 300,
         speed: 45 + Math.random() * 25, ph: Math.random() * 6, boat: BOATS[i % BOATS.length], s: 2 + Math.random() * .4,
@@ -2284,7 +2293,7 @@
     };
     // ---- skeletons dancing across in two conga lines ----
     const skels = [];
-    if (style === "skeletons") for (let row = 0; row < 2; row++) for (let k = 0; k < (reduce ? 2 : 5); k++)
+    if (has("skeletons")) for (let row = 0; row < 2; row++) for (let k = 0; k < (reduce ? 2 : 5); k++)
       skels.push({ dir: row ? -1 : 1, lane: H * (.55 + row * .22), delay: row * 2600 + k * 950, speed: 58, ph: Math.random(), s: 2.2 });
     const t0 = performance.now(); let last = t0;
     (function step(now) {
@@ -2384,7 +2393,7 @@
         if (x < -60 || x > W + 60) continue; alive++;
         ctx.globalAlpha = fade; drawDuck(x, d.lane + Math.sin(t / 600 + d.ph) * 3, d.s, d.dir, t, d.ph);
       }
-      if (style === "bubbles") {
+      if (has("bubbles")) {
         alive++;
         if (t > nextBubble.t && t < END - 2500) {
           nextBubble.t = t + (reduce ? 500 : 170);
