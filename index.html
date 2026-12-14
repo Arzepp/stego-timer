@@ -1788,43 +1788,71 @@
     line.remove();
     return { pts, len, way };
   }
-  // A little steam train, side on, wheels on the rails at (0,0), facing right: engine in front, two carriages behind.
-  function drawTrain(g, night) {
-    const C = night
-      ? { red: "#8C4A52", redD: "#6E3A44", dark: "#2B2B40", blue: "#4A5A8A", blueD: "#3B4970", yel: "#8D7F55", yelD: "#6E6345", win: "#FFE08A", hub: "#55556E" }
-      : { red: "#E8504A", redD: "#C23B36", dark: "#3A3E45", blue: "#4A90D9", blueD: "#3A76B8", yel: "#F6BE3C", yelD: "#D99A1E", win: "#DFF4FC", hub: "#A9B0B8" };
+  // Train colours: [main, darker trim] by day, muted at bedtime
+  const TRAIN_COLS = [["#E8504A", "#C23B36"], ["#4A90D9", "#3A76B8"], ["#F6BE3C", "#D99A1E"], ["#5DB15A", "#438F42"], ["#F28C38", "#D26F20"], ["#9B7BD4", "#7C5DB8"], ["#3FB7B0", "#2B958F"]];
+  const TRAIN_COLS_NIGHT = [["#8C4A52", "#6E3A44"], ["#4A5A8A", "#3B4970"], ["#8D7F55", "#6E6345"], ["#4E7558", "#3E5E47"], ["#8C5A44", "#6E4636"], ["#66568C", "#514470"], ["#3F6E70", "#30585A"]];
+  // A little steam train, side on, wheels on the rails at (0,0), facing right: an engine, then 2 to 4 cars,
+  // each a passenger carriage or a freight wagon (box van, tanker, or open wagon of coal, logs or crates), in random colours.
+  function drawTrain(g, night, rnd = Math.random) {
+    const P = night ? TRAIN_COLS_NIGHT : TRAIN_COLS, any = () => P[Math.floor(rnd() * P.length)];
+    const C = night ? { dark: "#2B2B40", win: "#FFE08A", hub: "#55556E", gold: "#8D7F55" } : { dark: "#3A3E45", win: "#DFF4FC", hub: "#A9B0B8", gold: "#F6BE3C" };
     const wheel = (p, x, r = 3.4) => { el("circle", { cx: x, cy: -3.2, r, fill: C.dark }, p); el("circle", { cx: x, cy: -3.2, r: r * .4, fill: C.hub }, p); };
     // engine
-    const eng = el("g", {}, g);
+    const [red, redD] = any(), eng = el("g", {}, g);
     if (night) { // the small front light shines ahead along the track
       el("path", { d: "M19 -13 L62 -24 Q66 -13 62 -2 Z", fill: "#FFE9A8", opacity: .22 }, eng);
       el("circle", { cx: 18.5, cy: -13, r: 6, fill: "#FFE9A8", opacity: .35 }, eng);
     }
     el("rect", { x: -17, y: -8, width: 36, height: 4, rx: 1.5, fill: C.dark }, eng);
     el("path", { d: "M19 -8 L23.5 -1.5 L19 -1.5 Z", fill: C.dark }, eng);   // cow catcher
-    el("rect", { x: -3, y: -19, width: 20, height: 12, rx: 5, fill: C.red }, eng);
-    el("rect", { x: 15, y: -18, width: 3.5, height: 10, rx: 1.5, fill: C.redD }, eng);
-    el("rect", { x: 2, y: -19, width: 2.2, height: 12, fill: C.yel }, eng);
+    el("rect", { x: -3, y: -19, width: 20, height: 12, rx: 5, fill: red }, eng);
+    el("rect", { x: 15, y: -18, width: 3.5, height: 10, rx: 1.5, fill: redD }, eng);
+    el("rect", { x: 2, y: -19, width: 2.2, height: 12, fill: C.gold }, eng);
     el("path", { d: "M9 -19 L9.5 -25 L8 -27.5 L15 -27.5 L13.5 -25 L14 -19 Z", fill: C.dark }, eng);   // chimney
-    el("rect", { x: -17, y: -26, width: 15, height: 19, rx: 2.5, fill: C.red }, eng);   // cab
-    el("rect", { x: -19, y: -29, width: 19, height: 4, rx: 2, fill: C.redD }, eng);
+    el("rect", { x: -17, y: -26, width: 15, height: 19, rx: 2.5, fill: red }, eng);   // cab
+    el("rect", { x: -19, y: -29, width: 19, height: 4, rx: 2, fill: redD }, eng);
     el("rect", { x: -13.5, y: -23, width: 8, height: 7, rx: 1.5, fill: C.win }, eng);
     el("circle", { cx: 18.5, cy: -13, r: 2.3, fill: night ? "#FFF6D0" : "#FFE08A", stroke: C.dark, "stroke-width": .8 }, eng);
     [-11, -2.5, 8].forEach(x => wheel(eng, x, x < 0 && x > -5 ? 3.4 : 3.6));
-    const puffs = night ? [] : [0, 1, 2].map(() => el("circle", { cx: 0, cy: 0, r: 2, fill: "#fff" }, eng));
-    // carriages
-    const car = (body, roof) => {
-      const c = el("g", {}, g);
-      el("rect", { x: -13, y: -8, width: 26, height: 4, rx: 1.5, fill: C.dark }, c);
-      el("rect", { x: -13, y: -21, width: 26, height: 14, rx: 3, fill: body }, c);
-      el("rect", { x: -14.5, y: -24, width: 29, height: 4, rx: 2, fill: roof }, c);
-      [-9.5, 1.5].forEach(x => el("rect", { x, y: -18, width: 8, height: 6, rx: 1.5, fill: C.win }, c));
-      el("path", { d: "M-16.5 -7 L-13 -7", stroke: C.dark, "stroke-width": 1.6 }, c);   // coupling
-      [-7.5, 7.5].forEach(x => wheel(c, x, 3.2));
-      return c;
+    const base = c => { el("rect", { x: -13, y: -8, width: 26, height: 4, rx: 1.5, fill: C.dark }, c); el("path", { d: "M-16.5 -7 L-13 -7", stroke: C.dark, "stroke-width": 1.6 }, c); [-7.5, 7.5].forEach(x => wheel(c, x, 3.2)); };
+    const CARS = {
+      passenger(c, [body, roof]) {
+        el("rect", { x: -13, y: -21, width: 26, height: 14, rx: 3, fill: body }, c);
+        el("rect", { x: -14.5, y: -24, width: 29, height: 4, rx: 2, fill: roof }, c);
+        [-9.5, 1.5].forEach(x => el("rect", { x, y: -18, width: 8, height: 6, rx: 1.5, fill: C.win }, c));
+      },
+      box(c, [body, trim]) {   // closed box van with a sliding door
+        el("rect", { x: -13, y: -22, width: 26, height: 15, rx: 1.5, fill: body }, c);
+        el("rect", { x: -14, y: -23.5, width: 28, height: 2.5, rx: 1, fill: trim }, c);
+        el("rect", { x: -5, y: -19.5, width: 10, height: 11, fill: trim }, c);
+        el("path", { d: "M-5 -19.5 L5 -8.5 M5 -19.5 L-5 -8.5", stroke: body, "stroke-width": 1.2 }, c);
+      },
+      tank(c, [body, trim]) {   // round tanker with a filler cap
+        el("rect", { x: -13, y: -19, width: 26, height: 12, rx: 6, fill: body }, c);
+        el("rect", { x: -2, y: -22, width: 4, height: 3.5, rx: 1, fill: trim }, c);
+        el("path", { d: "M-8 -16 L8 -16", stroke: "#fff", "stroke-width": 1.4, "stroke-linecap": "round", opacity: night ? .2 : .5 }, c);
+        [-8, 8].forEach(x => el("path", { d: `M${x} -8 L${x} -7`, stroke: trim, "stroke-width": 2 }, c));
+      },
+      open(c, [body, trim], load) {   // open wagon heaped with coal, logs or crates
+        if (load === 0) el("path", { d: "M-12 -15 Q-9 -22 -4 -19 Q0 -24 5 -19 Q10 -22 12 -15 Z", fill: night ? "#1A1A28" : "#3A3A44" }, c);
+        else if (load === 1) [[-17, "#8C6A4A"], [-20, "#A67C55"]].forEach(([y, f]) => { el("rect", { x: -13.5, y, width: 27, height: 4.5, rx: 2.2, fill: night ? "#5A4A44" : f }, c); el("circle", { cx: 12, cy: y + 2.25, r: 1.6, fill: night ? "#7A6A5A" : "#E0C08A" }, c); });
+        else [[-10, "#E0A458"], [1, "#C98A3E"]].forEach(([x, f]) => { el("rect", { x, y: -22, width: 9, height: 8, rx: 1, fill: night ? "#6E5E4A" : f }, c); el("path", { d: `M${x} -18 L${x + 9} -18`, stroke: night ? "#5A4A3A" : "#A8722E", "stroke-width": 1 }, c); });
+        el("rect", { x: -13, y: -15, width: 26, height: 8, rx: 1.5, fill: body }, c);
+        el("path", { d: "M-4.5 -14 L-4.5 -8 M4.5 -14 L4.5 -8", stroke: trim, "stroke-width": 1.4 }, c);
+      }
     };
-    // each part: its node, its length, and how far behind the front of the engine its middle sits
-    return { parts: [{ g: eng, half: 21, back: 21 }, { g: car(C.blue, C.blueD), half: 14, back: 60 }, { g: car(C.yel, C.yelD), half: 14, back: 92 }], puffs, tail: 110 };
+    const kinds = Object.keys(CARS), parts = [{ g: eng, half: 21, back: 21 }];
+    // passengers and freight mixed at random (more passenger carriages than any one kind of wagon)
+    for (let k = 0, n = 2 + Math.floor(rnd() * 3); k < n; k++) {
+      const c = el("g", {}, g), kind = rnd() < .4 ? "passenger" : kinds[1 + Math.floor(rnd() * (kinds.length - 1))];
+      base(c); CARS[kind](c, any(), Math.floor(rnd() * 3));
+      const prev = parts[parts.length - 1];
+      parts.push({ g: c, half: 14, back: prev.back + prev.half + 4 + 14 });
+    }
+    // reversed so the engine is drawn on top where they touch
+    parts.slice().reverse().forEach(p => g.appendChild(p.g));
+    const last = parts[parts.length - 1];
+    return { parts, tail: last.back + last.half + 4 };
   }
   // Lay the track (bridge over the water, sleepers off the road, rails right across) and run the train along it, by day and by night.
   function buildTrain(rail, terr, night) {
@@ -1862,22 +1890,36 @@
     });
     [[pts.filter(p => p.site), siteG], [pts.filter(p => !p.site), trackG]].forEach(([ps, pg]) => runs2(ps).forEach(r => [-4, 4].forEach(o =>
       el("path", { d: line(r, o), stroke: col.rail, "stroke-width": 1.8, fill: "none", "stroke-linecap": "round" }, pg))));
-    // the train itself rides above everything on the ground
-    const tg = el("g", {}, g), { parts, puffs, tail } = drawTrain(tg, night);
-    const sc = Math.max(.75, Math.min(1, viewW() / 480));
+    // the train itself rides above everything on the ground, with its smoke above it
+    const tg = el("g", {}, g), smokeG = el("g", {}, g), sc = Math.max(.75, Math.min(1, viewW() / 480));
     const at = d => pts[Math.max(0, Math.min(pts.length - 1, Math.round(d / 2)))];
-    const place = (head, t) => {
-      parts.forEach(({ g: pg, half, back }) => {
+    // every 30 seconds a new train (a fresh random mix of cars and colours) comes in from the top left, rolls all the way across and goes off the bottom right
+    const period = 30, run = len + 180 * sc, speed = Math.max(50, run / 16);
+    let train = null, pass = -1;
+    const newTrain = () => { tg.innerHTML = ""; train = drawTrain(tg, night); };
+    // a little smoke from the chimney: puffs are let go where the engine is, then drift up and fade, so they trail behind it
+    const puffs = [0, 1, 2, 3, 4, 5].map(() => ({ c: el("circle", { r: 0, fill: night ? "#B8BCD0" : "#fff" }, smokeG), x: 0, y: 0, k: 1 }));
+    const chimney = (e, ang) => { const a = ang * Math.PI / 180, lx = 11.5 * sc, ly = -29 * sc; return [e.x + lx * Math.cos(a) - ly * Math.sin(a), e.y + lx * Math.sin(a) + ly * Math.cos(a)]; };
+    const place = (head, t, smoke = true) => {
+      let eng = null;
+      train.parts.forEach(({ g: pg, half, back }, i) => {
         const m = head - back * sc, a = at(m + half * sc), b = at(m - half * sc), ang = Math.atan2(a.y - b.y, a.x - b.x) * 180 / Math.PI;
-        pg.setAttribute("transform", `translate(${((a.x + b.x) / 2).toFixed(1)} ${((a.y + b.y) / 2).toFixed(1)}) rotate(${ang.toFixed(1)}) scale(${sc.toFixed(2)}) translate(0 ${(.4 * Math.sin(t * 14 + back)).toFixed(2)})`);
+        const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+        if (!i) eng = { x, y, ang };
+        pg.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang.toFixed(1)}) scale(${sc.toFixed(2)}) translate(0 ${(.4 * Math.sin(t * 14 + back)).toFixed(2)})`);
       });
-      puffs.forEach((c, i) => { const k = (t * .9 + i / 3) % 1; c.setAttribute("cx", (11.5 - k * 16).toFixed(1)); c.setAttribute("cy", (-29 - k * 9).toFixed(1)); c.setAttribute("r", (1.8 + k * 3).toFixed(1)); c.setAttribute("opacity", (.85 * (1 - k)).toFixed(2)); });
+      puffs.forEach((p, i) => {
+        const k = (t * .8 + i / puffs.length) % 1;
+        if (k < p.k) [p.x, p.y] = chimney(eng, eng.ang);   // a new puff starts at the chimney
+        p.k = k;
+        const show = smoke && head > 0 && head < run;
+        p.c.setAttribute("cx", (p.x - k * 4).toFixed(1)); p.c.setAttribute("cy", (p.y - k * 16).toFixed(1));
+        p.c.setAttribute("r", ((2.2 + k * 5) * sc).toFixed(1)); p.c.setAttribute("opacity", show ? ((night ? .45 : .8) * (1 - k)).toFixed(2) : 0);
+      });
     };
-    // every 30 seconds it comes in from the top left, rolls all the way across and goes off the bottom right
-    const run = len + tail * sc, speed = Math.max(50, run / 16), period = 30;
-    const drive = t => { const k = t % period; place(Math.min(run, k * speed), t); };
+    const drive = t => { const n = Math.floor(t / period); if (n !== pass) { pass = n; newTrain(); } place(Math.min(run, (t % period) * speed), t); };
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) { siteAnims.push({ node: tg, f: drive }); startSiteLoop(); }
-    else { const w = rail.way[3] || rail.way[2], j = pts.reduce((bj, p, j) => (p.x - w[0]) ** 2 + (p.y - w[1]) ** 2 < (pts[bj].x - w[0]) ** 2 + (pts[bj].y - w[1]) ** 2 ? j : bj, 0); place(pts[j].d + 40, 0); }   // still: waiting on the mesa
+    else { newTrain(); const w = rail.way[3] || rail.way[2], j = pts.reduce((bj, p, j) => (p.x - w[0]) ** 2 + (p.y - w[1]) ** 2 < (pts[bj].x - w[0]) ** 2 + (pts[bj].y - w[1]) ** 2 ? j : bj, 0); place(pts[j].d + 40, 0, false); }   // still: waiting on the mesa
   }
   function buildPathDeco(W, H, top, bottom, night, rows, pockets, rail) {
     const g = $("pathDeco"); g.innerHTML = "";
