@@ -659,6 +659,7 @@
       el("path", { d: starPath(5, -20, 4.5, 2), fill: "#FFE9A8" }, g);
     }
   ];
+  const pathStarShapes = starShapes.filter((_, i) => i !== 1);   // just stars on the night walk, no moons (Alex, v42)
   const bub = (g, x, y, r) => {
     el("circle", { cx: x, cy: y, r, fill: "rgba(255,255,255,.55)", stroke: "#7CC8E6", "stroke-width": 1.2 }, g);
     el("ellipse", { cx: x - r * .35, cy: y - r * .38, rx: r * .28, ry: r * .2, fill: "#fff", transform: `rotate(-30 ${x - r * .35} ${y - r * .38})` }, g);
@@ -1014,25 +1015,14 @@
     el("ellipse", { cx: -10, cy: -70, rx: 27, ry: 3.2, fill: kind === "pirate" ? "#7CC8E6" : "#E3E8EE" }, d);
     const r = renderFig(kind, Object.assign({ ph: .25 }, opts)), r2 = renderFig(kind, Object.assign({ ph: .75 }, opts));
     const h = r.box[3] - r.box[1], s = 30 / (h * r.k);
-    figImage(d, r, -23, -70, s); figImage(d, r2, 4, -71, s * .92);
+    const g = opts.gap || 0;   // pull the pair in towards the middle (-9.5) by this much each
+    figImage(d, r, -23 + g, -70, s); figImage(d, r2, 4 - g, -71, s * .92);
   }
   const DREAMS = {
     pirates(d) { dreamFigs(d, "pirate"); },
     ballerinas(d) { dreamFigs(d, "ballerina", { dance: true }); },
     elves(d) { dreamFigs(d, "elf"); },
-    skeletons(d) { dreamFigs(d, "skeleton", { dance: true }); },
-    trees(d) {
-      el("ellipse", { cx: -10, cy: -70, rx: 27, ry: 3.2, fill: "#CDEBC5" }, d);
-      el("rect", { x: -29.5, y: -79, width: 3, height: 9, rx: 1, fill: WOOD }, d);
-      el("circle", { cx: -28, cy: -84, r: 7.5, fill: "#5DBB63" }, d);
-      el("rect", { x: -12.3, y: -76, width: 2.6, height: 6, fill: WOOD }, d);
-      el("path", { d: "M-20 -75 L-11 -98 L-2 -75 Z", fill: "#3E9B4F" }, d);
-      el("rect", { x: 5.5, y: -79, width: 3, height: 9, rx: 1, fill: WOOD }, d);
-      el("circle", { cx: 7, cy: -86, r: 8.5, fill: "#4FAE57" }, d);
-      el("circle", { cx: 4, cy: -88, r: 1.6, fill: "#E85D75" }, d);
-      el("circle", { cx: 10, cy: -83, r: 1.6, fill: "#E85D75" }, d);
-      el("circle", { cx: 20, cy: -74, r: 4.5, fill: "#5DBB63" }, d);
-    },
+    skeletons(d) { dreamFigs(d, "skeleton", { dance: true, gap: 7 }); },   // skeletons stand closer together
     crabs(d) {
       el("ellipse", { cx: -10, cy: -70, rx: 28, ry: 4, fill: "#F2DDB0" }, d);
       el("path", { d: "M-34 -92 Q-29 -95 -24 -92 Q-19 -89 -14 -92", stroke: "#3FA7D6", "stroke-width": 1.6, fill: "none", "stroke-linecap": "round", opacity: .7 }, d);
@@ -1053,7 +1043,7 @@
     }
   };
   let lastDream = "";
-  const DREAM_SCALE = 1.7;   // how big the dream bubble (and what's in it) is drawn
+  const DREAM_SCALE = 3.4;   // twice the old 1.7 (Alex, v42): how big the dream bubble (and what's in it) is drawn
   function dreamBubble(parent, tx, ty, trail) {
     // grow the bubble up from its bottom so the little trail of dots still leads into it
     const S = DREAM_SCALE, ax = -10, ay = -62;
@@ -1953,10 +1943,10 @@
   function buildPathFood() {
     if (!pathEl) return;
     const g = $("pathFood"); g.innerHTML = ""; pathFood = [];
-    const shapes = settings.bedtime ? starShapes : pathPlantShapes, n = settings.bedtime ? 17 : 0;   // evenly spaced, the last one a little before the finish; none by day (Alex wanted a clear path)
+    const shapes = settings.bedtime ? pathStarShapes : pathPlantShapes, n = settings.bedtime ? 17 : 0;   // evenly spaced, the last one a little before the finish; none by day (Alex wanted a clear path)
     for (let i = 0; i < n; i++) {
       const L = pathLen * (i + 1) / (n + 1), pt = pathEl.getPointAtLength(L);
-      const sc = settings.bedtime ? 1.35 : .8;   // night-time stars and moons are drawn bigger
+      const sc = settings.bedtime ? 1.35 : .8;   // night-time stars are drawn bigger
       const pg = el("g", { class: "plant" }, el("g", { transform: `translate(${pt.x} ${pt.y + 8 * sc / .8}) scale(${sc})` }, g));
       shapes[i % shapes.length](pg);
       pathFood.push({ L, g: pg });
