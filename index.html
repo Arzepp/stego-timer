@@ -291,7 +291,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 43</div>
+    <div id="ver">version 44</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -1328,7 +1328,8 @@
     const p = pts[at], q = pts[(at + 1) % N], u = q.d > p.d ? (d - p.d) / (q.d - p.d) : 0;
     return { at, p, x: p.x + (q.x - p.x) * u, y: p.y + (q.y - p.y) * u, tx: p.tx + (q.tx - p.tx) * u, ty: p.ty + (q.ty - p.ty) * u };
   };
-  const truckSpeed = len => Math.max(45, len / 25);   // px a second: a lap takes 25 s on wide screens, slower on narrow ones
+  const ferryPace = len => Math.max(45, len / 25);   // px a second: the pace the ferry is timed from (a third of it)
+  const truckSpeed = len => ferryPace(len) * .66;   // the dump truck goes at two thirds of that: a lap takes about 38 s on wide screens, longer on narrow ones
   const SITE_ITEMS = {
     // Each machine returns pose(t): t is seconds; by day it is called every frame, at night once, parked.
     crane(g, c, night) {   // tower crane: lifts a beam on one side, swivels round and sets it down on the other
@@ -1647,7 +1648,7 @@
         { // the truck's lane: the fence line pulled in, far enough at the top that the whole truck stays on the site
           const sc = truckSc, { pts, len } = laneOf(hit, inside, 34 * sc + 6);
           pts.forEach(p => { const col = column(Math.max(lo, Math.min(hi, p.x))); p.back = col ? p.y < (col[0] + col[1]) / 2 : false; });
-          siteTruckSpeed = truckSpeed(len);
+          siteTruckSpeed = ferryPace(len);
           const tg = el("g", {}, frontG), drive = SITE_ITEMS.truck(tg, c, night, { pts, len, sc, back: backG, front: frontG });
           if (moving) { siteAnims.push({ node: machines, f: drive }); startSiteLoop(); }
           else { // parked on the near side, in a gap between the machines
@@ -1733,7 +1734,7 @@
         const fg = el("g", {}, g), boats = FERRY_COLS.map(cols => { const b = drawFerry(el("g", {}, fg), cols); b.g = b.boat.parentNode; return b; });
         // once a minute it comes in from off the screen, sails one lap and goes off again
         let at = 0;
-        const d0 = pts.reduce((m, p) => p.x < m.x ? p : m, pts[0]).d, lapT = () => Math.min(56, len / ((siteTruckSpeed || truckSpeed(len)) / 3));
+        const d0 = pts.reduce((m, p) => p.x < m.x ? p : m, pts[0]).d, lapT = () => Math.min(56, len / ((siteTruckSpeed || ferryPace(len)) / 3));
         const sail = t => {
           const T = lapT(), k = t % 60, d = k < T ? d0 + len * k / T : d0, w = laneAt(pts, len, d, at); at = w.at;
           fg.setAttribute("transform", `translate(${w.x.toFixed(1)} ${w.y.toFixed(1)}) scale(${(sc * turn(w.tx)).toFixed(3)} ${sc.toFixed(3)})`);
@@ -1757,21 +1758,52 @@
   // the lowest lake becomes a construction site, when there is more than one lake on the screen
   const siteIndex = pockets => pockets.length >= 3 ? (pockets.length - 1) - ((pockets.length - 1) % 2) : -1;
   // The train line: a gently curving track from off the top left of the screen to off the bottom right. It crosses every
-  // space between the rows (a bridge over the lake, across the mesa, through a clear strip of the building site) and the road between them.
+  // space between the rows (a bridge over the lake, through a clear strip of the building site) and the road between them.
+  // On a mesa it winds: back and forth across the top in hairpin bends, then down a ledge cut along the cliff face.
   function railLine(W, H, top, bottom, rows, pockets, destRight) {
     // it leaves below the last row; when the finish is at the bottom right, it leaves through the side of the lowest cliff instead, clear of the finish and the Start button
     const yOf = i => rows[i][0][1], n = rows.length;
     const S = [-40, Math.max(30, top - 40)], E = destRight ? [W + 40, (yOf(n - 2) + yOf(n - 1)) / 2 + (yOf(1) - yOf(0)) * .18] : [W + 40, bottom + 70];
-    const way = [S];
+    const way = [S], plain = [S];   // plain: the straight-through line, without the mesa bends (the train's pace is set from it)
+    // the height of a road row at x
+    const rowY = (i, x) => rows[i].reduce((b, p) => Math.abs(p[0] - x) < Math.abs(b[0] - x) ? p : b, rows[i][0])[1];
+    const rowSpan = (i, a, b, f) => f(...rows[i].filter(p => p[0] >= Math.min(a, b) - 20 && p[0] <= Math.max(a, b) + 20).map(p => p[1]), rowY(i, a));   // lowest/highest the row gets over a stretch
     pockets.forEach((pk, i) => {
-      const yc = (rows[i][0][1] + rows[i + 1][0][1]) / 2, f = (yc - S[1]) / (E[1] - S[1]);
+      const yc = (rows[i][0][1] + rows[i + 1][0][1]) / 2, f = (yc - S[1]) / (E[1] - S[1]), last = way[way.length - 1];
       let x = S[0] + f * (E[0] - S[0]) + (i % 2 ? -1 : 1) * W * .06;   // swaying a little either side of the straight line
       const m = i === siteIndex(pockets) ? 110 : 60;   // not round the rounded end of the lake or cliff; on the building site, leave the crane room by the end
       x = pk.dir > 0 ? Math.min(x, pk.xa - m) : Math.max(x, pk.xa + m);
-      x = Math.min(x, way[i][0] + (yc - way[i][1]) * 1.3);   // steep enough to cross each road row, not run along it
-      way.push([x, yc]);
+      x = Math.min(x, last[0] + (yc - last[1]) * 1.3);   // steep enough to cross each road row, not run along it
+      plain.push([x, yc]);
+      const mesa = i % 2 === 1 && i !== siteIndex(pockets), exit = destRight && i === pockets.length - 1;   // exit: the track leaves through this cliff's side
+      if (!mesa) { way.push([x, yc]); return; }
+      // the mesa: room along it runs from the rounded end to off the screen edge; the bends go the roomier way from where the track comes in
+      // (on the cliff the track leaves by, they go left first, so the last leg runs out to the right)
+      const lo = pk.dir > 0 ? 50 : pk.xa + 44, hi = pk.dir > 0 ? pk.xa - 44 : W - 50;   // the bends stay on the screen
+      const out = exit ? -1 : hi - x > x - lo ? 1 : -1, reach = Math.min(out > 0 ? hi - x : x - lo, Math.max(150, W * .5));
+      // the legs follow the lie of the land: the first just below the road above, the last bend coming out at the cliff edge, the rest shared out between
+      const far = x + out * reach, near = x + out * 8;
+      const top = x0 => rowSpan(i, x0 - 24, x0 + 24, Math.max) + 34 + 12, bot = x0 => rowSpan(i + 1, x0 - 24, x0 + 24, Math.min) - 52;
+      const xs = []; for (let u = 0; u <= 1.001; u += .1) xs.push(x + out * reach * u);
+      const room = Math.min(...xs.map(x0 => bot(x0) - top(x0)));
+      const turns = room / 3 >= 22 ? 3 : 1;
+      if (room / turns / 2 < 12 || reach < 90) { way.push([x, yc]); return; }   // no room: straight across as before
+      const Y = (k, x0) => top(x0) + (bot(x0) - top(x0)) * k / turns;
+      way.push([x, Y(0, x) - 22]);   // come down off the road, then turn along the top
+      for (let k = 0; k < turns; k++) {
+        const away = k % 2 === 0, from = away ? x : near, to = away ? far : near, s = away ? out : -out;
+        [.2, .5, .8].forEach(u => { const xx = from + (to - from) * u; way.push([xx, Y(k, xx)]); });
+        // a round hairpin bend at the end of each leg, dropping one leg lower
+        const y0 = Y(k, to), r = (Y(k + 1, to) - y0) / 2;
+        for (let a = -90; a <= 90; a += 30) { const t = a * Math.PI / 180; way.push([to + s * r * Math.cos(t), y0 + r + r * Math.sin(t)]); }
+      }
+      if (exit) { const xx = near + (W - near) * .5; way.push([xx, Y(turns, xx) - 2]); E[1] = Y(turns, W) - 4; return; }   // out along the cliff edge and off the screen
+      // the last leg is a ledge cut into the cliff face, sloping down to its foot, then the track bends down across the road
+      const foot = (rowY(i + 1, near) - 52) + 18, mid = x + out * reach * .55;
+      way.push([mid, Y(turns, mid) + (foot - Y(turns, mid)) * .45]);
+      way.push([near + out * 6, foot]);
     });
-    way.push(E);
+    way.push(E); plain.push(E);
     // run on past both ends, so the whole train can wait out of sight
     const ext = (a, b, k) => { const dx = a[0] - b[0], dy = a[1] - b[1], m = Math.hypot(dx, dy) || 1; return [a[0] + dx / m * k, a[1] + dy / m * k]; };
     way.unshift(ext(way[0], way[1], 130)); way.push(ext(way[way.length - 1], way[way.length - 2], 130));
@@ -1786,7 +1818,8 @@
     for (let L = 0; L <= len; L += 2) { const p = line.getPointAtLength(L); pts.push({ x: p.x, y: p.y, d: L }); }
     pts.forEach((p, j) => { const q = pts[Math.min(pts.length - 1, j + 1)], o = pts[Math.max(0, j - 1)], m = Math.hypot(q.x - o.x, q.y - o.y) || 1; p.tx = (q.x - o.x) / m; p.ty = (q.y - o.y) / m; });
     line.remove();
-    return { pts, len, way };
+    let plainLen = 0; for (let i = 1; i < plain.length; i++) plainLen += Math.hypot(plain[i][0] - plain[i - 1][0], plain[i][1] - plain[i - 1][1]);
+    return { pts, len, way, plainLen: plainLen + 260 };
   }
   // Train colours: [main, darker trim] by day, muted at bedtime
   const TRAIN_COLS = [["#E8504A", "#C23B36"], ["#4A90D9", "#3A76B8"], ["#F6BE3C", "#D99A1E"], ["#5DB15A", "#438F42"], ["#F28C38", "#D26F20"], ["#9B7BD4", "#7C5DB8"], ["#3FB7B0", "#2B958F"]];
@@ -1893,28 +1926,31 @@
     // the train itself rides above everything on the ground, with its smoke above it
     const tg = el("g", {}, g), smokeG = el("g", {}, g), sc = Math.max(.75, Math.min(1, viewW() / 480));
     const at = d => pts[Math.max(0, Math.min(pts.length - 1, Math.round(d / 2)))];
-    // every 30 seconds a new train (a fresh random mix of cars and colours) comes in from the top left, rolls all the way across and goes off the bottom right
-    const period = 30, run = len + 180 * sc, speed = Math.max(50, run / 16);
+    // a new train (a fresh random mix of cars and colours) comes in from the top left, rolls all the way across and goes off the bottom right, then the next one a few seconds later.
+    // It goes at half the pace it used to (when it crossed the straight-through line in 16 s); the mesa bends make the trip longer still.
+    const run = len + 180 * sc, speed = Math.max(50, (rail.plainLen + 180 * sc) / 16) / 2, period = Math.ceil(run / speed) + 6;
     let train = null, pass = -1;
     const newTrain = () => { tg.innerHTML = ""; train = drawTrain(tg, night); };
-    // a little smoke from the chimney: puffs are let go where the engine is, then drift up and fade, so they trail behind it
-    const puffs = [0, 1, 2, 3, 4, 5].map(() => ({ c: el("circle", { r: 0, fill: night ? "#B8BCD0" : "#fff" }, smokeG), x: 0, y: 0, k: 1 }));
-    const chimney = (e, ang) => { const a = ang * Math.PI / 180, lx = 11.5 * sc, ly = -29 * sc; return [e.x + lx * Math.cos(a) - ly * Math.sin(a), e.y + lx * Math.sin(a) + ly * Math.cos(a)]; };
+    // plenty of smoke from the chimney: puffs are let go where the engine is, then drift up, grow and fade, so a long cloud trails behind it
+    const puffs = Array.from({ length: 16 }, () => ({ c: el("circle", { r: 0, fill: night ? "#B8BCD0" : "#fff" }, smokeG), x: 0, y: 0, k: 1 }));
+    const chimney = (e, ang) => { const a = ang * Math.PI / 180, lx = 11.5 * sc, ly = -29 * sc * e.fy; return [e.x + lx * Math.cos(a) - ly * Math.sin(a), e.y + lx * Math.sin(a) + ly * Math.cos(a)]; };
     const place = (head, t, smoke = true) => {
       let eng = null;
       train.parts.forEach(({ g: pg, half, back }, i) => {
         const m = head - back * sc, a = at(m + half * sc), b = at(m - half * sc), ang = Math.atan2(a.y - b.y, a.x - b.x) * 180 / Math.PI;
         const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
-        if (!i) eng = { x, y, ang };
-        pg.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang.toFixed(1)}) scale(${sc.toFixed(2)}) translate(0 ${(.4 * Math.sin(t * 14 + back)).toFixed(2)})`);
+        // heading left (round the mesa bends) it is turned over so it stays wheels-down, squashing a little only while it points straight up or down
+        const c = Math.cos(ang * Math.PI / 180), fy = (c < 0 ? -1 : 1) * Math.max(.45, Math.min(1, Math.abs(c) / .3));
+        if (!i) eng = { x, y, ang, fy };
+        pg.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang.toFixed(1)}) scale(${sc.toFixed(2)} ${(sc * fy).toFixed(3)}) translate(0 ${(.4 * Math.sin(t * 14 + back)).toFixed(2)})`);
       });
       puffs.forEach((p, i) => {
-        const k = (t * .8 + i / puffs.length) % 1;
+        const k = (t * .4 + i / puffs.length) % 1;   // each puff lasts 2.5 s
         if (k < p.k) [p.x, p.y] = chimney(eng, eng.ang);   // a new puff starts at the chimney
         p.k = k;
         const show = smoke && head > 0 && head < run;
-        p.c.setAttribute("cx", (p.x - k * 4).toFixed(1)); p.c.setAttribute("cy", (p.y - k * 16).toFixed(1));
-        p.c.setAttribute("r", ((2.2 + k * 5) * sc).toFixed(1)); p.c.setAttribute("opacity", show ? ((night ? .45 : .8) * (1 - k)).toFixed(2) : 0);
+        p.c.setAttribute("cx", (p.x - k * 10 + 2 * Math.sin(k * 6 + i)).toFixed(1)); p.c.setAttribute("cy", (p.y - k * 30).toFixed(1));
+        p.c.setAttribute("r", ((3 + k * 9) * sc).toFixed(1)); p.c.setAttribute("opacity", show ? ((night ? .5 : .85) * (1 - k) ** .8).toFixed(2) : 0);
       });
     };
     const drive = t => { const n = Math.floor(t / period); if (n !== pass) { pass = n; newTrain(); } place(Math.min(run, (t % period) * speed), t); };
