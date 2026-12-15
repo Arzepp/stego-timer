@@ -1787,20 +1787,22 @@
       const yT0 = TOP(cLeft, X1 - 60), room = BOT(cLeft, X1) - yT0, r = Math.max(12, Math.min(30, (room - 16) / 2)), cx = cLeft + r;
       const yT = yT0, yL = yT + 2 * r;
       const X2 = Math.min(W - 60, Math.max(plain[2][0], cx + 75));   // where it goes down the cliff: about where the plain line crossed the mesa, with room for the loop
-      // in from the left, level with the start of the road, then along beside the road on its lake side
-      const r0 = pathEl.getPointAtLength(0);
+      // in from the left, level with the start of the road, then along beside the road on its lake side to about halfway
+      const r0 = pathEl.getPointAtLength(0), XB = Math.min(X1 - 110, Math.max(r0.x + 60, W * .49));
       way.push([-40, r0.y + OFF], [r0.x - 30, r0.y + OFF]);
-      let turned = false;
       for (let L = 0; L <= pathLen; L += 14) {
         const p = pathEl.getPointAtLength(L), q = pathEl.getPointAtLength(Math.min(pathLen, L + 1)), m = Math.hypot(q.x - p.x, q.y - p.y) || 1;
-        const tx = (q.x - p.x) / m, ty = (q.y - p.y) / m;
-        if (tx < -.5) turned = true;   // round the end of the lake, now heading back left
-        if (turned && p.x <= X1) break;
-        way.push([p.x - ty * OFF, p.y + tx * OFF]);   // the right-hand side of the road is the lake side, all the way round
+        if (p.x >= XB - 30) break;
+        way.push([p.x - (q.y - p.y) / m * OFF, p.y + (q.x - p.x) / m * OFF]);   // the right-hand side of the road is the lake side
       }
-      // across the road and down onto the mesa top, still heading left
-      way.push([X1 - 30, (rowY(1, X1 - 30) + yT) / 2], [X1 - 70, yT]);
-      for (let x = X1 - 110; x > cx + 10; x -= 45) way.push([x, yT]);
+      // down across the lake on a bridge, then right along the far shore
+      const yA = rowY(0, XB) + OFF, yS = x => rowY(1, x) - OFF;
+      way.push([XB, yA + 6], [XB + 14, (yA + yS(XB + 14)) / 2], [XB + 32, yS(XB + 32) - 8], [XB + 64, yS(XB + 64)]);
+      for (let x = XB + 104; x < X1 - 10; x += 40) way.push([x, yS(x)]);
+      // a round bend down across the road onto the mesa top, ending up heading left
+      const y0 = yS(X1), R = (yT - y0) / 2;
+      for (let a = -60; a <= 90; a += 30) { const t = a * Math.PI / 180; way.push([X1 + R * Math.cos(t), y0 + R + R * Math.sin(t)]); }
+      for (let x = X1 - 50; x > cx + 10; x -= 45) way.push([x, yT]);
       // round the left end of the mesa top
       for (let a = -90; a >= -270; a -= 30) { const t = a * Math.PI / 180; way.push([cx + r * Math.cos(t), yT + r + r * Math.sin(t)]); }
       const exit = destRight && pockets.length === 2;
