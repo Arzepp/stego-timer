@@ -291,7 +291,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 47</div>
+    <div id="ver">version 48</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -1838,12 +1838,15 @@
           way.push([xW, y2 - R]); arc(xW + R, y2 - R, R, 180, 90);   // then round to heading right, below the road
           for (let x = xW + R + 30; x < XL - R2 - 15; x += 30) way.push([x, rowY(2, x) + 31]);
           const y3 = rowY(2, XL - R2) + 31;
-          way.push([XL - R2, y3]); arc(XL - R2, y3 + R2, R2, -90, 0); way.push([XL, y3 + 40]);   // and down into the site
+          way.push([XL - R2, y3]); arc(XL - R2, y3 + R2, R2, -90, 0);   // and down into the site
           E[1] = yE; from = 3;
         } else { way.push([xW, y2]); plain[2] = [xW, y2]; }
         if (from === 3) {   // from the corner in the site, one long smooth sweep down and round to the right, over the last road and away
           const yE = E[1], low = rowY(3, XL + 30) - 50;
-          way.push([XL + 2, low - 30], [XL + 22, low], [XL + 70, low + 22], [Math.min(XR + 30, W - 90), rowY(3, Math.min(XR + 30, W - 90))], [Math.min(XR + 60, W - 66), yE - 2], [W - 44, yE + 14], [W - 30, yE + 48], [W - 12, yE + 76]);
+          // only the points that keep going down, so it never doubles back on itself where the two parts meet
+          let yl = way[way.length - 1][1];
+          [[XL, yl + 30], [XL + 2, low - 30], [XL + 22, low], [XL + 70, low + 22]].forEach(q => { if (q[1] > yl + 12) { way.push(q); yl = q[1]; } });
+          way.push([Math.min(XR + 30, W - 90), rowY(3, Math.min(XR + 30, W - 90))], [Math.min(XR + 60, W - 66), yE - 2], [W - 44, yE + 14], [W - 30, yE + 48], [W - 12, yE + 76]);
           E[0] = W + 40; E[1] = yE + 88;   // down past the last road, then round and away off to the right, clear of the Start button
         }
       }
@@ -1951,6 +1954,8 @@
     const tun = rail.tunnel, inTun = d => !!tun && d > tun[0] && d < tun[1];   // no track to see inside the tunnel
     const onStrip = d => !!rail.strip && d > rail.strip[0] && d <= rail.strip[1];   // along the strip it runs beside the road, not over it
     pts.forEach(p => { p.tun = inTun(p.d); p.road = !onStrip(p.d) && onRoad(p); p.wet = water.some(w => w.isPointInFill(new DOMPoint(p.x, p.y))); p.site = !!site && site.hit.isPointInFill(new DOMPoint(p.x, p.y)); });
+    // where it goes over the site fence, it is like a road crossing: just the rails, no gravel or sleepers
+    pts.forEach((p, j) => { p.fence = !!site && pts.slice(Math.max(0, j - 6), j + 7).some(q => q.site !== p.site); if (p.fence) p.road = true; });
     // the bridge reaches a little past the water on both sides, onto the banks
     const bridge = pts.map((p, j) => pts.slice(Math.max(0, j - 9), j + 10).some(q => q.wet) && !p.road);
     const runs = flag => { const out = []; let cur = null; pts.forEach((p, j) => { if (flag(p, j)) { if (!cur) out.push(cur = []); cur.push(p); } else cur = null; }); return out; };
