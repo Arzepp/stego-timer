@@ -1811,7 +1811,7 @@
       } else {
         // left along the back edge of the mesa top, into a tunnel there that runs under the mesa, slants down and turns under the ground,
         // and comes out of the foot of the cliff on the left, heading right
-        const foot = x => rowY(2, x) - 26, XT = Math.max(cLeft + 80, Math.min(X1 - 60, W * .49)), xe = Math.max(cLeft + 20, Math.min(XT - 20, W * .41));
+        const foot = x => rowY(2, x) - 26, XT = Math.max(cLeft + 30, Math.min(X1 - 60, W * .49)), xe = Math.max(cLeft + 10, Math.min(XT - 10, W * .41));
         for (let x = X1 - 40; x > XT + 15; x -= 35) way.push([x, edge(x)]);
         tunIn = [XT, edge(XT)];
         way.push(tunIn, [(XT + xe) / 2 - 20, (edge(XT) + foot(xe)) / 2], [xe - 22, foot(xe) - 24], [xe - 34, foot(xe) - 8], [xe - 18, foot(xe)]);
@@ -1969,13 +1969,13 @@
     });
     [[pts.filter(p => p.site && !p.tun), siteG], [pts.filter(p => !p.site && !p.tun), trackG]].forEach(([ps, pg]) => runs2(ps).forEach(r => [-4, 4].forEach(o =>
       el("path", { d: line(r, o), stroke: col.rail, "stroke-width": 1.8, fill: "none", "stroke-linecap": "round" }, pg))));
-    // the tunnel mouths: a stone arch round a dark hole, square across the track, at each end
+    // the tunnel mouths, seen side on like the cliff: a stone arch round a dark hole, standing on the ground where the track goes in and comes out.
+    // The way in is at the back edge of the mesa top, so the track disappears behind it; the way out is in the foot of the cliff.
     if (tun) tun.forEach((d, k) => {
-      const p = pts[Math.round(d / 2)], ang = Math.atan2(p.ty, p.tx) * 180 / Math.PI + (k ? 180 : 0);   // +x points into the tunnel
-      const m = el("g", { transform: `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${ang.toFixed(1)})` }, trackG);
-      el("path", { d: "M-2 -14 Q12 -14 12 0 Q12 14 -2 14 L-2 9 Q6 9 6 0 Q6 -9 -2 -9 Z", fill: night ? "#6E6A80" : "#A89A88" }, m);   // stone arch
-      el("path", { d: "M-2 -9 Q6 -9 6 0 Q6 9 -2 9 Z", fill: night ? "#14141F" : "#3A2E28" }, m);   // dark inside
-      [-11.5, 11.5].forEach(y => el("circle", { cx: 2, cy: y, r: 1.6, fill: night ? "#57536A" : "#8C7E6C" }, m));
+      const p = pts[Math.round(d / 2)], m = el("g", { transform: `translate(${p.x.toFixed(1)} ${(p.y + 6).toFixed(1)})` }, trackG);
+      el("path", { d: "M-13 0 L-13 -9 A13 13 0 0 1 13 -9 L13 0 Z", fill: night ? "#6E6A80" : "#A89A88" }, m);   // stone arch
+      el("path", { d: "M-8 0 L-8 -8 A8 8 0 0 1 8 -8 L8 0 Z", fill: night ? "#14141F" : "#3A2E28" }, m);   // dark inside
+      [[-10.5, -12], [0, -17.5], [10.5, -12]].forEach(([x, y]) => el("circle", { cx: x, cy: y, r: 1.5, fill: night ? "#57536A" : "#8C7E6C" }, m));   // stones
     });
     // the train itself rides above everything on the ground, with its smoke above it
     const tg = el("g", {}, g), smokeG = el("g", {}, g), sc = Math.max(.75, Math.min(1, viewW() / 480));
