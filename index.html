@@ -2128,20 +2128,12 @@
   let nextParty = "", nextSpot = "";
   let lastParty = "", celebToken = 0;
   function pickParty() { return pick(PARTIES.filter(p => p !== lastParty)); }
-  function walkerParty() {
-    if (DINOS[settings.kind]) return "balloons";
-    for (const p in PARTY_FIG) if (PARTY_FIG[p] === settings.kind) return p;
-    return "";
-  }
   function celebrateRandom() {
     lastParty = nextParty || pickParty(); nextParty = "";
     const extra = pick(["confetti", "fireworks"]);
-    // on the path, the walker joins the party it walked to (pirate walking to a monkey -> pirates and monkeys);
-    // a dinosaur walker brings the dino balloons; the same figure twice is just the one party
-    const parties = [lastParty], mine = pathActive() ? walkerParty() : "";
-    if (mine && mine !== lastParty) parties.push(mine);
-    document.body.dataset.party = parties.join(" "); document.body.dataset.extra = extra;
-    celebrate(parties, extra);
+    // just the party of the figure waiting at the end (the walker's own party doesn't join in)
+    document.body.dataset.party = lastParty; document.body.dataset.extra = extra;
+    celebrate(lastParty, extra);
   }
   window.__celebrate = (s, x) => { document.body.dataset.party = [].concat(s).join(" "); celebrate(s, x); };
   function stopCelebration() {
