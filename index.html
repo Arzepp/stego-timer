@@ -1816,9 +1816,8 @@
         tunIn = [XT, rowY(1, XT) + 38];   // dipping down behind the edge of the mesa top, out of sight
         // it comes out of an arch in the cliff face itself, at the bottom of the rock, then drops onto the ground along the foot of the cliff
         const face = x => rowY(2, x) - 52 + 18 - 4;
-        way.push(tunIn, [(XT + xe) / 2 - 20, (edge(XT) + face(xe)) / 2], [xe - 22, face(xe) - 22], [xe - 34, face(xe) - 8], [xe - 18, face(xe)]);
+        way.push(tunIn, [(XT + xe) / 2 - 50, (edge(XT) + face(xe)) / 2], [xe - 100, face(xe) - 22], [xe - 114, face(xe) - 8], [xe - 96, face(xe)], [xe - 64, face(xe)], [xe - 32, face(xe)]);   // level for the last bit, so it comes out straight
         tunOut = [xe, face(xe)];
-        way.push([xe + 26, face(xe + 26) + 2]);
         const xo = xe - 34;
         // then square-ish, with round corners: right along the foot of the cliff, down over the road, left a little, down through the site,
         // right along its bottom, down over the last road and away off the right
@@ -1867,7 +1866,8 @@
     line.remove();
     // the stretch inside the tunnel, as distances along the track
     const near = q => pts.reduce((b, p) => (p.x - q[0]) ** 2 + (p.y - q[1]) ** 2 < (b.x - q[0]) ** 2 + (b.y - q[1]) ** 2 ? p : b, pts[0]).d;
-    const tunnel = tunIn ? [near(tunIn), near(tunOut)] : null;
+    const last = q => pts.reduce((b, p) => (p.x - q[0]) ** 2 + (p.y - q[1]) ** 2 < 25 ? p.d : b, near(q));   // the way out: the last time the track passes it
+    const tunnel = tunIn ? [near(tunIn), last(tunOut)] : null;
     return { pts, len, way, tunnel };
   }
   // Train colours: [main, darker trim] by day, muted at bedtime
@@ -1988,11 +1988,21 @@
           if (n !== mesa && n.tagName === "path") break;
         }
       }
-      // the way out: a little stone arch set in the cliff face, seen side on, no taller than the cliff, drawn over the train so it comes out of the rock
-      const p = pts[Math.round(tun[1] / 2)], m = el("g", { transform: `translate(${(p.x - 3).toFixed(1)} ${(p.y + 4).toFixed(1)}) scale(.85)` }, coverG);
-      el("path", { d: "M-13 0 L-13 -9 A13 13 0 0 1 13 -9 L13 0 Z", fill: night ? "#6E6A80" : "#A89A88" }, m);   // stone arch
-      el("path", { d: "M-8 0 L-8 -8 A8 8 0 0 1 8 -8 L8 0 Z", fill: night ? "#14141F" : "#3A2E28" }, m);   // dark inside
-      [[-10.5, -12], [0, -17.5], [10.5, -12]].forEach(([x, y]) => el("circle", { cx: x, cy: y, r: 1.5, fill: night ? "#57536A" : "#8C7E6C" }, m));   // stones
+      // the way out: a little stone arch set in the cliff face, seen side on, no taller than the cliff. The train comes out of it as if in 3D:
+      // the dark hole, the top and the right wall are behind the train, the left wall in front of it, and the train is cut off at that wall
+      const p = pts[Math.round(tun[1] / 2)], ax = p.x - 3, ay = p.y + 4, S = .85, stone = night ? "#6E6A80" : "#A89A88", dot = night ? "#57536A" : "#8C7E6C";
+      const back = el("g", { transform: `translate(${ax.toFixed(1)} ${ay.toFixed(1)}) scale(${S})` }), front = el("g", { transform: `translate(${ax.toFixed(1)} ${ay.toFixed(1)}) scale(${S})` }, coverG);
+      trackG.appendChild(back);
+      el("path", { d: "M-13 0 L-13 -9 A13 13 0 0 1 13 -9 L13 0 Z", fill: stone }, back);   // stone arch
+      el("path", { d: "M-8 0 L-8 -8 A8 8 0 0 1 8 -8 L8 0 Z", fill: night ? "#14141F" : "#3A2E28" }, back);   // dark inside
+      [[0, -17.5], [10.5, -12]].forEach(([x, y]) => el("circle", { cx: x, cy: y, r: 1.5, fill: dot }, back));
+      el("path", { d: "M-13 0 L-13 -9 A13 13 0 0 1 -9.2 -18.2 L-5.7 -13.7 A8 8 0 0 0 -8 -8 L-8 0 Z", fill: stone }, front);   // left wall, in front
+      el("circle", { cx: -10.5, cy: -12, r: 1.5, fill: dot }, front);
+      // nothing of the train shows left of the inside of that wall, round the way out
+      const xl = ax - 8 * S, cid = "tunOutClip";
+      const cp = el("clipPath", { id: cid }, coverG);
+      el("path", { d: `M-9999 -9999 H9999 V9999 H-9999 Z M${(xl - 140).toFixed(1)} ${(ay - 60).toFixed(1)} H${xl.toFixed(1)} V${(ay + 8).toFixed(1)} H${(xl - 140).toFixed(1)} Z`, "clip-rule": "evenodd" }, cp);
+      tg.setAttribute("clip-path", `url(#${cid})`);
     }
     const at = d => pts[Math.max(0, Math.min(pts.length - 1, Math.round(d / 2)))];
     // a new train (a fresh random mix of cars and colours) comes in from the top left, rolls all the way across and goes off the bottom right, then the next one a few seconds later.
@@ -2010,8 +2020,9 @@
         const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
         // heading left it is turned over so it stays wheels-down, squashing a little only while it points straight up or down
         const c = Math.cos(ang * Math.PI / 180), fy = (c < 0 ? -1 : 1) * Math.max(.45, Math.min(1, Math.abs(c) / .3));
-        if (!i) eng = { x, y, ang, fy, hid: inTun(m) };
-        pg.setAttribute("visibility", inTun(m) ? "hidden" : "visible");
+        const hid = !!tun && m > tun[0] && m < tun[1] - 30;   // out of sight in the tunnel; near the way out, the wall cuts it off instead
+        if (!i) eng = { x, y, ang, fy, hid };
+        pg.setAttribute("visibility", hid ? "hidden" : "visible");
         pg.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang.toFixed(1)}) scale(${sc.toFixed(2)} ${(sc * fy).toFixed(3)}) translate(0 ${(.4 * Math.sin(t * 14 + back)).toFixed(2)})`);
       });
       puffs.forEach((p, i) => {
