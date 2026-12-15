@@ -1800,26 +1800,30 @@
       way.push([XB, yA + 6], [XB + 14, (yA + yS(XB + 14)) / 2], [XB + 32, yS(XB + 32) - 8], [XB + 64, yS(XB + 64)]);
       for (let x = XB + 104; x < X1 - 10; x += 40) way.push([x, yS(x)]);
       // a round bend down across the road onto the mesa top, ending up heading left
-      const y0 = yS(X1), R = (yT - y0) / 2;
+      // (where it goes into the tunnel, it lands right at the back edge of the mesa top, just below the road)
+      const exit = destRight && pockets.length === 2, edge = x => rowY(1, x) + 34 + 6;
+      const y0 = yS(X1), R = ((exit ? yT : edge(X1)) - y0) / 2;
       for (let a = -60; a <= 90; a += 30) { const t = a * Math.PI / 180; way.push([X1 + R * Math.cos(t), y0 + R + R * Math.sin(t)]); }
-      const exit = destRight && pockets.length === 2;
       if (exit) {   // the lowest cliff: round the left end of the mesa top, then straight on out to the right
         for (let x = X1 - 50; x > cx + 10; x -= 45) way.push([x, yT]);
         for (let a = -90; a >= -270; a -= 30) { const t = a * Math.PI / 180; way.push([cx + r * Math.cos(t), yT + r + r * Math.sin(t)]); }
         for (let x = cx + 45; x < W; x += 45) way.push([x, yL]); E[1] = yL;
       } else {
-        // into a tunnel on the mesa top, slanting down through the rock and turning under the ground, out of the foot of the cliff on the left heading right
-        const foot = x => rowY(2, x) - 26, xo = cLeft + 10;
-        tunIn = [X1 - 24, yT];
-        way.push(tunIn, [(X1 + xo) / 2, (yT + foot(xo)) / 2 - 6], [xo + 6, foot(xo) - 22], [xo - 8, foot(xo) - 8], [xo + 10, foot(xo)]);
-        tunOut = [xo + 34, foot(xo + 34)];
+        // left along the back edge of the mesa top, into a tunnel there that runs under the mesa, slants down and turns under the ground,
+        // and comes out of the foot of the cliff on the left, heading right
+        const foot = x => rowY(2, x) - 26, XT = Math.max(cLeft + 80, Math.min(X1 - 60, W * .49)), xe = Math.max(cLeft + 20, Math.min(XT - 20, W * .41));
+        for (let x = X1 - 40; x > XT + 15; x -= 35) way.push([x, edge(x)]);
+        tunIn = [XT, edge(XT)];
+        way.push(tunIn, [(XT + xe) / 2 - 20, (edge(XT) + foot(xe)) / 2], [xe - 22, foot(xe) - 24], [xe - 34, foot(xe) - 8], [xe - 18, foot(xe)]);
+        tunOut = [xe, foot(xe)];
+        const xo = xe - 34;
         // then square-ish, with round corners: right along the foot of the cliff, down over the road, left a little, down through the site,
         // right along its bottom, down over the last road and away off the right
         const XD = Math.max(X2, xo + 110), XL = XD - 75, XR = XD + 45;
         const V = [tunOut, [XD, foot(XD)]];
         if (pockets.length === 3 && !destRight) {
           const strip = x => rowY(2, x) + 30, low = x => rowY(3, x) - 62, yE = rowY(3, XR) + 30;
-          V.push([XD, strip(XD)], [XL, strip(XL)], [XL, low(XL)], [XR, low(XR)], [XR, yE], [W + 40, yE]);
+          V.push([XD, strip(XD)], [XL, strip(XL)], [XL, strip(XL) + 40]);
           E[1] = yE; from = 3;
         } else V.push([XD, BOT(XD, XD) + 40]);
         // the corners rounded off: a point either side of each, on its two straight sides
@@ -1828,7 +1832,11 @@
           const [a, b, c] = [V[k - 1], V[k], V[k + 1]], u = (p, q, t) => { const dx = q[0] - p[0], dy = q[1] - p[1], m = Math.hypot(dx, dy) || 1, k2 = Math.min(t, m / 2.2); return [p[0] + dx / m * k2, p[1] + dy / m * k2]; };
           way.push(u(b, a, 16), u(b, c, 16));
         }
-        if (from !== 3) { way.push(V[V.length - 1]); plain[2] = V[V.length - 1]; }   // (when from is 3, E is the last corner's far end)
+        if (from !== 3) { way.push(V[V.length - 1]); plain[2] = V[V.length - 1]; }
+        else {   // from the left corner in the site, one long smooth sweep down and round to the right, over the last road and away
+          const yE = E[1], low = rowY(3, XL + 30) - 50;
+          way.push([XL + 2, low - 30], [XL + 22, low], [XL + 70, low + 22], [XR + 30, rowY(3, XR + 30)], [XR + 75, yE - 4], [Math.min(W - 10, XR + 140), yE]);
+        }
       }
     }
     for (let i = from; i < pockets.length; i++) {
