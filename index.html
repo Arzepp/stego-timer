@@ -1801,7 +1801,7 @@
       for (let x = XB + 104; x < X1 - 10; x += 40) way.push([x, yS(x)]);
       // a round bend down across the road onto the mesa top, ending up heading left
       // (where it goes into the tunnel, it lands right at the back edge of the mesa top, just below the road)
-      const exit = destRight && pockets.length === 2, edge = x => rowY(1, x) + 34 + 6;
+      const exit = destRight && pockets.length === 2, edge = x => rowY(1, x) + 27;   // the strip between the road and the back edge of the mesa top
       const y0 = yS(X1), R = ((exit ? yT : edge(X1)) - y0) / 2;
       for (let a = -60; a <= 90; a += 30) { const t = a * Math.PI / 180; way.push([X1 + R * Math.cos(t), y0 + R + R * Math.sin(t)]); }
       if (exit) {   // the lowest cliff: round the left end of the mesa top, then straight on out to the right
@@ -1812,8 +1812,8 @@
         // left along the back edge of the mesa top, into a tunnel there that runs under the mesa, slants down and turns under the ground,
         // and comes out of the foot of the cliff on the left, heading right
         const foot = x => rowY(2, x) - 26, XT = Math.max(cLeft + 30, Math.min(X1 - 60, W * .49)), xe = Math.max(cLeft + 10, Math.min(XT - 10, W * .41));
-        for (let x = X1 - 40; x > XT + 15; x -= 35) way.push([x, edge(x)]);
-        tunIn = [XT, edge(XT)];
+        for (let x = X1 - 40; x > XT + 30; x -= 35) way.push([x, edge(x)]);
+        tunIn = [XT, rowY(1, XT) + 38];   // dipping down behind the edge of the mesa top, out of sight
         way.push(tunIn, [(XT + xe) / 2 - 20, (edge(XT) + foot(xe)) / 2], [xe - 22, foot(xe) - 24], [xe - 34, foot(xe) - 8], [xe - 18, foot(xe)]);
         tunOut = [xe, foot(xe)];
         const xo = xe - 34;
@@ -1835,7 +1835,8 @@
         if (from !== 3) { way.push(V[V.length - 1]); plain[2] = V[V.length - 1]; }
         else {   // from the left corner in the site, one long smooth sweep down and round to the right, over the last road and away
           const yE = E[1], low = rowY(3, XL + 30) - 50;
-          way.push([XL + 2, low - 30], [XL + 22, low], [XL + 70, low + 22], [XR + 30, rowY(3, XR + 30)], [XR + 75, yE - 4], [Math.min(W - 10, XR + 140), yE]);
+          way.push([XL + 2, low - 30], [XL + 22, low], [XL + 70, low + 22], [Math.min(XR + 30, W - 90), rowY(3, Math.min(XR + 30, W - 90))], [Math.min(XR + 60, W - 66), yE - 2], [W - 44, yE + 14], [W - 32, yE + 50]);
+          E[0] = W - 28; E[1] = Math.max(H, yE + 120) + 40;   // and away down off the bottom, to the right of the Start button
         }
       }
     }
@@ -1969,14 +1970,14 @@
     });
     [[pts.filter(p => p.site && !p.tun), siteG], [pts.filter(p => !p.site && !p.tun), trackG]].forEach(([ps, pg]) => runs2(ps).forEach(r => [-4, 4].forEach(o =>
       el("path", { d: line(r, o), stroke: col.rail, "stroke-width": 1.8, fill: "none", "stroke-linecap": "round" }, pg))));
-    // the tunnel mouths, seen side on like the cliff: a stone arch round a dark hole, standing on the ground where the track goes in and comes out.
-    // The way in is at the back edge of the mesa top, so the track disappears behind it; the way out is in the foot of the cliff.
-    if (tun) tun.forEach((d, k) => {
-      const p = pts[Math.round(d / 2)], m = el("g", { transform: `translate(${p.x.toFixed(1)} ${(p.y + 6).toFixed(1)})` }, trackG);
+    // the way in is behind the back edge of the mesa top, so the track just slips out of sight there;
+    // the way out is a stone arch in the foot of the cliff, seen side on, big enough for the train
+    if (tun) {
+      const p = pts[Math.round(tun[1] / 2)], m = el("g", { transform: `translate(${p.x.toFixed(1)} ${(p.y + 7).toFixed(1)}) scale(1.7)` }, trackG);
       el("path", { d: "M-13 0 L-13 -9 A13 13 0 0 1 13 -9 L13 0 Z", fill: night ? "#6E6A80" : "#A89A88" }, m);   // stone arch
       el("path", { d: "M-8 0 L-8 -8 A8 8 0 0 1 8 -8 L8 0 Z", fill: night ? "#14141F" : "#3A2E28" }, m);   // dark inside
       [[-10.5, -12], [0, -17.5], [10.5, -12]].forEach(([x, y]) => el("circle", { cx: x, cy: y, r: 1.5, fill: night ? "#57536A" : "#8C7E6C" }, m));   // stones
-    });
+    }
     // the train itself rides above everything on the ground, with its smoke above it
     const tg = el("g", {}, g), smokeG = el("g", {}, g), sc = Math.max(.75, Math.min(1, viewW() / 480));
     const at = d => pts[Math.max(0, Math.min(pts.length - 1, Math.round(d / 2)))];
