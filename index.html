@@ -1814,8 +1814,11 @@
         const foot = x => rowY(2, x) - 26, XT = Math.max(cLeft + 30, Math.min(X1 - 60, W * .49)), xe = Math.max(cLeft + 10, Math.min(XT - 10, W * .41));
         for (let x = X1 - 40; x > XT + 30; x -= 35) way.push([x, edge(x)]);
         tunIn = [XT, rowY(1, XT) + 38];   // dipping down behind the edge of the mesa top, out of sight
-        way.push(tunIn, [(XT + xe) / 2 - 20, (edge(XT) + foot(xe)) / 2], [xe - 22, foot(xe) - 24], [xe - 34, foot(xe) - 8], [xe - 18, foot(xe)]);
-        tunOut = [xe, foot(xe)];
+        // it comes out of an arch in the cliff face itself, at the bottom of the rock, then drops onto the ground along the foot of the cliff
+        const face = x => rowY(2, x) - 52 + 18 - 4;
+        way.push(tunIn, [(XT + xe) / 2 - 20, (edge(XT) + face(xe)) / 2], [xe - 22, face(xe) - 22], [xe - 34, face(xe) - 8], [xe - 18, face(xe)]);
+        tunOut = [xe, face(xe)];
+        way.push([xe + 26, face(xe + 26) + 2]);
         const xo = xe - 34;
         // then square-ish, with round corners: right along the foot of the cliff, down over the road, left a little, down through the site,
         // right along its bottom, down over the last road and away off the right
@@ -1970,14 +1973,6 @@
     });
     [[pts.filter(p => p.site && !p.tun), siteG], [pts.filter(p => !p.site && !p.tun), trackG]].forEach(([ps, pg]) => runs2(ps).forEach(r => [-4, 4].forEach(o =>
       el("path", { d: line(r, o), stroke: col.rail, "stroke-width": 1.8, fill: "none", "stroke-linecap": "round" }, pg))));
-    // the way in is behind the back edge of the mesa top, so the track just slips out of sight there;
-    // the way out is a little stone arch in the foot of the cliff, seen side on, no taller than the cliff
-    if (tun) {
-      const p = pts[Math.round(tun[1] / 2)], m = el("g", { transform: `translate(${p.x.toFixed(1)} ${(p.y + 7).toFixed(1)}) scale(.85)` }, trackG);
-      el("path", { d: "M-13 0 L-13 -9 A13 13 0 0 1 13 -9 L13 0 Z", fill: night ? "#6E6A80" : "#A89A88" }, m);   // stone arch
-      el("path", { d: "M-8 0 L-8 -8 A8 8 0 0 1 8 -8 L8 0 Z", fill: night ? "#14141F" : "#3A2E28" }, m);   // dark inside
-      [[-10.5, -12], [0, -17.5], [10.5, -12]].forEach(([x, y]) => el("circle", { cx: x, cy: y, r: 1.5, fill: night ? "#57536A" : "#8C7E6C" }, m));   // stones
-    }
     // the train itself rides above everything on the ground, with its smoke above it
     const tg = el("g", {}, g), coverG = el("g", {}, g), smokeG = el("g", {}, g), sc = Math.max(.75, Math.min(1, viewW() / 480));
     // the way in is behind the mesa: a copy of the mesa top, only right round the way in, is laid over the track and the train there,
@@ -1993,6 +1988,11 @@
           if (n !== mesa && n.tagName === "path") break;
         }
       }
+      // the way out: a little stone arch set in the cliff face, seen side on, no taller than the cliff, drawn over the train so it comes out of the rock
+      const p = pts[Math.round(tun[1] / 2)], m = el("g", { transform: `translate(${(p.x - 3).toFixed(1)} ${(p.y + 4).toFixed(1)}) scale(.85)` }, coverG);
+      el("path", { d: "M-13 0 L-13 -9 A13 13 0 0 1 13 -9 L13 0 Z", fill: night ? "#6E6A80" : "#A89A88" }, m);   // stone arch
+      el("path", { d: "M-8 0 L-8 -8 A8 8 0 0 1 8 -8 L8 0 Z", fill: night ? "#14141F" : "#3A2E28" }, m);   // dark inside
+      [[-10.5, -12], [0, -17.5], [10.5, -12]].forEach(([x, y]) => el("circle", { cx: x, cy: y, r: 1.5, fill: night ? "#57536A" : "#8C7E6C" }, m));   // stones
     }
     const at = d => pts[Math.max(0, Math.min(pts.length - 1, Math.round(d / 2)))];
     // a new train (a fresh random mix of cars and colours) comes in from the top left, rolls all the way across and goes off the bottom right, then the next one a few seconds later.
