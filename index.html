@@ -291,7 +291,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 43</div>
+    <div id="ver">version 44</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -1328,7 +1328,8 @@
     const p = pts[at], q = pts[(at + 1) % N], u = q.d > p.d ? (d - p.d) / (q.d - p.d) : 0;
     return { at, p, x: p.x + (q.x - p.x) * u, y: p.y + (q.y - p.y) * u, tx: p.tx + (q.tx - p.tx) * u, ty: p.ty + (q.ty - p.ty) * u };
   };
-  const truckSpeed = len => Math.max(45, len / 25);   // px a second: a lap takes 25 s on wide screens, slower on narrow ones
+  const ferryPace = len => Math.max(45, len / 25);   // px a second: the pace the ferry is timed from (a third of it)
+  const truckSpeed = len => ferryPace(len) * .66;   // the dump truck goes at two thirds of that: a lap takes about 38 s on wide screens, longer on narrow ones
   const SITE_ITEMS = {
     // Each machine returns pose(t): t is seconds; by day it is called every frame, at night once, parked.
     crane(g, c, night) {   // tower crane: lifts a beam on one side, swivels round and sets it down on the other
@@ -1647,7 +1648,7 @@
         { // the truck's lane: the fence line pulled in, far enough at the top that the whole truck stays on the site
           const sc = truckSc, { pts, len } = laneOf(hit, inside, 34 * sc + 6);
           pts.forEach(p => { const col = column(Math.max(lo, Math.min(hi, p.x))); p.back = col ? p.y < (col[0] + col[1]) / 2 : false; });
-          siteTruckSpeed = truckSpeed(len);
+          siteTruckSpeed = ferryPace(len);
           const tg = el("g", {}, frontG), drive = SITE_ITEMS.truck(tg, c, night, { pts, len, sc, back: backG, front: frontG });
           if (moving) { siteAnims.push({ node: machines, f: drive }); startSiteLoop(); }
           else { // parked on the near side, in a gap between the machines
@@ -1733,7 +1734,7 @@
         const fg = el("g", {}, g), boats = FERRY_COLS.map(cols => { const b = drawFerry(el("g", {}, fg), cols); b.g = b.boat.parentNode; return b; });
         // once a minute it comes in from off the screen, sails one lap and goes off again
         let at = 0;
-        const d0 = pts.reduce((m, p) => p.x < m.x ? p : m, pts[0]).d, lapT = () => Math.min(56, len / ((siteTruckSpeed || truckSpeed(len)) / 3));
+        const d0 = pts.reduce((m, p) => p.x < m.x ? p : m, pts[0]).d, lapT = () => Math.min(56, len / ((siteTruckSpeed || ferryPace(len)) / 3));
         const sail = t => {
           const T = lapT(), k = t % 60, d = k < T ? d0 + len * k / T : d0, w = laneAt(pts, len, d, at); at = w.at;
           fg.setAttribute("transform", `translate(${w.x.toFixed(1)} ${w.y.toFixed(1)}) scale(${(sc * turn(w.tx)).toFixed(3)} ${sc.toFixed(3)})`);
@@ -1893,28 +1894,31 @@
     // the train itself rides above everything on the ground, with its smoke above it
     const tg = el("g", {}, g), smokeG = el("g", {}, g), sc = Math.max(.75, Math.min(1, viewW() / 480));
     const at = d => pts[Math.max(0, Math.min(pts.length - 1, Math.round(d / 2)))];
-    // every 30 seconds a new train (a fresh random mix of cars and colours) comes in from the top left, rolls all the way across and goes off the bottom right
-    const period = 30, run = len + 180 * sc, speed = Math.max(50, run / 16);
+    // a new train (a fresh random mix of cars and colours) comes in from the top left, rolls all the way across and goes off the bottom right, then the next one a few seconds later.
+    // It goes at half the pace it used to (a trip of 32 s instead of 16 s on wide screens).
+    const run = len + 180 * sc, speed = Math.max(50, run / 16) / 2, period = Math.ceil(run / speed) + 6;
     let train = null, pass = -1;
     const newTrain = () => { tg.innerHTML = ""; train = drawTrain(tg, night); };
-    // a little smoke from the chimney: puffs are let go where the engine is, then drift up and fade, so they trail behind it
-    const puffs = [0, 1, 2, 3, 4, 5].map(() => ({ c: el("circle", { r: 0, fill: night ? "#B8BCD0" : "#fff" }, smokeG), x: 0, y: 0, k: 1 }));
-    const chimney = (e, ang) => { const a = ang * Math.PI / 180, lx = 11.5 * sc, ly = -29 * sc; return [e.x + lx * Math.cos(a) - ly * Math.sin(a), e.y + lx * Math.sin(a) + ly * Math.cos(a)]; };
+    // plenty of smoke from the chimney: puffs are let go where the engine is, then drift up, grow and fade, so a long cloud trails behind it
+    const puffs = Array.from({ length: 16 }, () => ({ c: el("circle", { r: 0, fill: night ? "#B8BCD0" : "#fff" }, smokeG), x: 0, y: 0, k: 1 }));
+    const chimney = (e, ang) => { const a = ang * Math.PI / 180, lx = 11.5 * sc, ly = -29 * sc * e.fy; return [e.x + lx * Math.cos(a) - ly * Math.sin(a), e.y + lx * Math.sin(a) + ly * Math.cos(a)]; };
     const place = (head, t, smoke = true) => {
       let eng = null;
       train.parts.forEach(({ g: pg, half, back }, i) => {
         const m = head - back * sc, a = at(m + half * sc), b = at(m - half * sc), ang = Math.atan2(a.y - b.y, a.x - b.x) * 180 / Math.PI;
         const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
-        if (!i) eng = { x, y, ang };
-        pg.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang.toFixed(1)}) scale(${sc.toFixed(2)}) translate(0 ${(.4 * Math.sin(t * 14 + back)).toFixed(2)})`);
+        // heading left it is turned over so it stays wheels-down, squashing a little only while it points straight up or down
+        const c = Math.cos(ang * Math.PI / 180), fy = (c < 0 ? -1 : 1) * Math.max(.45, Math.min(1, Math.abs(c) / .3));
+        if (!i) eng = { x, y, ang, fy };
+        pg.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang.toFixed(1)}) scale(${sc.toFixed(2)} ${(sc * fy).toFixed(3)}) translate(0 ${(.4 * Math.sin(t * 14 + back)).toFixed(2)})`);
       });
       puffs.forEach((p, i) => {
-        const k = (t * .8 + i / puffs.length) % 1;
+        const k = (t * .4 + i / puffs.length) % 1;   // each puff lasts 2.5 s
         if (k < p.k) [p.x, p.y] = chimney(eng, eng.ang);   // a new puff starts at the chimney
         p.k = k;
         const show = smoke && head > 0 && head < run;
-        p.c.setAttribute("cx", (p.x - k * 4).toFixed(1)); p.c.setAttribute("cy", (p.y - k * 16).toFixed(1));
-        p.c.setAttribute("r", ((2.2 + k * 5) * sc).toFixed(1)); p.c.setAttribute("opacity", show ? ((night ? .45 : .8) * (1 - k)).toFixed(2) : 0);
+        p.c.setAttribute("cx", (p.x - k * 10 + 2 * Math.sin(k * 6 + i)).toFixed(1)); p.c.setAttribute("cy", (p.y - k * 30).toFixed(1));
+        p.c.setAttribute("r", ((3 + k * 9) * sc).toFixed(1)); p.c.setAttribute("opacity", show ? ((night ? .5 : .85) * (1 - k) ** .8).toFixed(2) : 0);
       });
     };
     const drive = t => { const n = Math.floor(t / period); if (n !== pass) { pass = n; newTrain(); } place(Math.min(run, (t % period) * speed), t); };
@@ -2124,20 +2128,12 @@
   let nextParty = "", nextSpot = "";
   let lastParty = "", celebToken = 0;
   function pickParty() { return pick(PARTIES.filter(p => p !== lastParty)); }
-  function walkerParty() {
-    if (DINOS[settings.kind]) return "balloons";
-    for (const p in PARTY_FIG) if (PARTY_FIG[p] === settings.kind) return p;
-    return "";
-  }
   function celebrateRandom() {
     lastParty = nextParty || pickParty(); nextParty = "";
     const extra = pick(["confetti", "fireworks"]);
-    // on the path, the walker joins the party it walked to (pirate walking to a monkey -> pirates and monkeys);
-    // a dinosaur walker brings the dino balloons; the same figure twice is just the one party
-    const parties = [lastParty], mine = pathActive() ? walkerParty() : "";
-    if (mine && mine !== lastParty) parties.push(mine);
-    document.body.dataset.party = parties.join(" "); document.body.dataset.extra = extra;
-    celebrate(parties, extra);
+    // just the party of the figure waiting at the end (the walker's own party doesn't join in)
+    document.body.dataset.party = lastParty; document.body.dataset.extra = extra;
+    celebrate(lastParty, extra);
   }
   window.__celebrate = (s, x) => { document.body.dataset.party = [].concat(s).join(" "); celebrate(s, x); };
   function stopCelebration() {
