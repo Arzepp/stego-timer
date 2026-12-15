@@ -291,7 +291,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 46</div>
+    <div id="ver">version 47</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -1814,33 +1814,34 @@
         for (let x = cx + 45; x < W; x += 45) way.push([x, yL]); E[1] = yL;
       } else {
         // left along the back edge of the mesa top, into a tunnel there that runs under the mesa, slants down and turns under the ground,
-        // and comes out of the foot of the cliff on the left, heading right
-        const foot = x => rowY(2, x) - 26, XT = Math.max(cLeft + 30, Math.min(X1 - 60, W * .49)), xe = Math.max(cLeft + 10, Math.min(XT - 10, W * .41));
+        // and comes out of the foot of the cliff further left, heading left (Alex's drawing)
+        const water = x => rowY(2, x) - 28, XT = Math.max(cLeft + 30, Math.min(X1 - 60, W * .49)), xe = Math.max(cLeft + 10, Math.min(XT - 10, W * .41));
         for (let x = X1 - 40; x > XT + 30; x -= 35) way.push([x, edge(x)]);
         stripAt = [X1, edge(X1)];   // the bottom of the bend, where it starts along the strip
         tunIn = [XT, rowY(1, XT) + 38];   // dipping down behind the edge of the mesa top, out of sight
         // it comes out of an arch in the cliff face itself, at the bottom of the rock, then drops onto the ground along the foot of the cliff
         const face = x => rowY(2, x) - 52 + 18 - 4;
-        way.push(tunIn, [(XT + xe) / 2 - 50, (edge(XT) + face(xe)) / 2], [xe - 100, face(xe) - 22], [xe - 114, face(xe) - 8], [xe - 96, face(xe)], [xe - 64, face(xe)], [xe - 32, face(xe)]);   // level for the last bit, so it comes out straight
+        way.push(tunIn, [xe + 28, face(xe)], [xe + 14, face(xe)]);   // level for the last bit, so it comes out straight
         tunOut = [xe, face(xe)];
-        const xo = xe - 34;
-        // then square-ish, with round corners: right along the foot of the cliff, down over the road, left a little, down through the site,
-        // right along its bottom, down over the last road and away off the right
-        const XD = Math.max(X2, xo + 110), XL = XD - 75, XR = XD + 45;
-        const V = [tunOut, [XD, foot(XD)]];
+        const xW = Math.min(xe - 90, Math.max(cLeft - 40, xe - 150));
+        // then square-ish, with round corners: left over the blue ground below the cliff, down over the road, then right along the blue below it,
+        // down through the site, right along its bottom, down over the last road and away off the right
+        const XD = Math.max(X2, xe + 110), XL = XD - 75, XR = XD + 45;
+        // round corners: a quarter circle from heading one way to heading another, about the corner's centre
+        const arc = (cx, cy, R, a0, a1) => { for (let k = 1; k <= 3; k++) { const t = (a0 + (a1 - a0) * k / 3) * Math.PI / 180; way.push([cx + R * Math.cos(t), cy + R * Math.sin(t)]); } };
+        const y1 = water(xW + 30), y2 = rowY(2, xW) + 31, R = Math.max(12, Math.min(26, (y2 - y1) / 2));
+        way.push(tunOut);
+        for (let x = xe - 30; x > xW + R + 15; x -= 30) way.push([x, water(x)]);
+        way.push([xW + R, y1]); arc(xW + R, y1 + R, R, -90, -180);   // turn down, heading left
         if (pockets.length === 3 && !destRight) {
-          const strip = x => rowY(2, x) + 30, low = x => rowY(3, x) - 62, yE = rowY(3, XR) + 30;
-          V.push([XD, strip(XD)], [XL, strip(XL)], [XL, strip(XL) + 40]);
+          const yE = rowY(3, XR) + 30, R2 = Math.min(R, 20);
+          way.push([xW, y2 - R]); arc(xW + R, y2 - R, R, 180, 90);   // then round to heading right, below the road
+          for (let x = xW + R + 30; x < XL - R2 - 15; x += 30) way.push([x, rowY(2, x) + 31]);
+          const y3 = rowY(2, XL - R2) + 31;
+          way.push([XL - R2, y3]); arc(XL - R2, y3 + R2, R2, -90, 0); way.push([XL, y3 + 40]);   // and down into the site
           E[1] = yE; from = 3;
-        } else V.push([XD, BOT(XD, XD) + 40]);
-        // the corners rounded off: a point either side of each, on its two straight sides
-        way.push(V[0]);
-        for (let k = 1; k < V.length - 1; k++) {
-          const [a, b, c] = [V[k - 1], V[k], V[k + 1]], u = (p, q, t) => { const dx = q[0] - p[0], dy = q[1] - p[1], m = Math.hypot(dx, dy) || 1, k2 = Math.min(t, m / 2.2); return [p[0] + dx / m * k2, p[1] + dy / m * k2]; };
-          way.push(u(b, a, 16), u(b, c, 16));
-        }
-        if (from !== 3) { way.push(V[V.length - 1]); plain[2] = V[V.length - 1]; }
-        else {   // from the left corner in the site, one long smooth sweep down and round to the right, over the last road and away
+        } else { way.push([xW, y2]); plain[2] = [xW, y2]; }
+        if (from === 3) {   // from the corner in the site, one long smooth sweep down and round to the right, over the last road and away
           const yE = E[1], low = rowY(3, XL + 30) - 50;
           way.push([XL + 2, low - 30], [XL + 22, low], [XL + 70, low + 22], [Math.min(XR + 30, W - 90), rowY(3, Math.min(XR + 30, W - 90))], [Math.min(XR + 60, W - 66), yE - 2], [W - 44, yE + 14], [W - 30, yE + 48], [W - 12, yE + 76]);
           E[0] = W + 40; E[1] = yE + 88;   // down past the last road, then round and away off to the right, clear of the Start button
@@ -1946,7 +1947,7 @@
     const g = $("pathRail"); g.innerHTML = "";
     const { pts, len } = rail, water = terr.shapes.filter(s => s._kind === "water"), site = terr.siteRail;
     const roadPts = []; for (let L = 0; L <= pathLen; L += 6) roadPts.push(pathEl.getPointAtLength(L));
-    const onRoad = p => roadPts.some(q => (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < 24 * 24);
+    const onRoad = p => roadPts.some(q => (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < 22 * 22);
     const tun = rail.tunnel, inTun = d => !!tun && d > tun[0] && d < tun[1];   // no track to see inside the tunnel
     const onStrip = d => !!rail.strip && d > rail.strip[0] && d <= rail.strip[1];   // along the strip it runs beside the road, not over it
     pts.forEach(p => { p.tun = inTun(p.d); p.road = !onStrip(p.d) && onRoad(p); p.wet = water.some(w => w.isPointInFill(new DOMPoint(p.x, p.y))); p.site = !!site && site.hit.isPointInFill(new DOMPoint(p.x, p.y)); });
@@ -2001,19 +2002,20 @@
         }
       }
       // the way out: a little stone arch set in the cliff face, seen side on, no taller than the cliff. The train comes out of it as if in 3D:
-      // the dark hole, the top and the right wall are behind the train, the left wall in front of it, and the train is cut off at that wall
-      const p = pts[Math.round(tun[1] / 2)], ax = p.x - 3, ay = p.y + 4, S = .85, stone = night ? "#6E6A80" : "#A89A88", dot = night ? "#57536A" : "#8C7E6C";
-      const back = el("g", { transform: `translate(${ax.toFixed(1)} ${ay.toFixed(1)}) scale(${S})` }), front = el("g", { transform: `translate(${ax.toFixed(1)} ${ay.toFixed(1)}) scale(${S})` }, coverG);
+      // the dark hole, the top and the left wall are behind the train, the right wall in front of it, and the train is cut off at that wall.
+      // It faces left (drawn mirrored), as the train comes out heading left
+      const p = pts[Math.round(tun[1] / 2)], ax = p.x + 3, ay = p.y + 4, S = .85, stone = night ? "#6E6A80" : "#A89A88", dot = night ? "#57536A" : "#8C7E6C";
+      const back = el("g", { transform: `translate(${ax.toFixed(1)} ${ay.toFixed(1)}) scale(${-S} ${S})` }), front = el("g", { transform: `translate(${ax.toFixed(1)} ${ay.toFixed(1)}) scale(${-S} ${S})` }, coverG);
       trackG.appendChild(back);
       el("path", { d: "M-13 0 L-13 -9 A13 13 0 0 1 13 -9 L13 0 Z", fill: stone }, back);   // stone arch
       el("path", { d: "M-8 0 L-8 -8 A8 8 0 0 1 8 -8 L8 0 Z", fill: night ? "#14141F" : "#3A2E28" }, back);   // dark inside
       [[0, -17.5], [10.5, -12]].forEach(([x, y]) => el("circle", { cx: x, cy: y, r: 1.5, fill: dot }, back));
       el("path", { d: "M-13 0 L-13 -9 A13 13 0 0 1 -9.2 -18.2 L-5.7 -13.7 A8 8 0 0 0 -8 -8 L-8 0 Z", fill: stone }, front);   // left wall, in front
       el("circle", { cx: -10.5, cy: -12, r: 1.5, fill: dot }, front);
-      // nothing of the train shows left of the inside of that wall, round the way out
-      const xl = ax - 8 * S, cid = "tunOutClip";
+      // nothing of the train shows right of the inside of that wall, round the way out
+      const xr = ax + 8 * S, cid = "tunOutClip";
       const cp = el("clipPath", { id: cid }, coverG);
-      el("path", { d: `M-9999 -9999 H9999 V9999 H-9999 Z M${(xl - 140).toFixed(1)} ${(ay - 60).toFixed(1)} H${xl.toFixed(1)} V${(ay + 8).toFixed(1)} H${(xl - 140).toFixed(1)} Z`, "clip-rule": "evenodd" }, cp);
+      el("path", { d: `M-9999 -9999 H9999 V9999 H-9999 Z M${xr.toFixed(1)} ${(ay - 60).toFixed(1)} H${(xr + 140).toFixed(1)} V${(ay + 8).toFixed(1)} H${xr.toFixed(1)} Z`, "clip-rule": "evenodd" }, cp);
       tg.setAttribute("clip-path", `url(#${cid})`);
     }
     const at = d => pts[Math.max(0, Math.min(pts.length - 1, Math.round(d / 2)))];
