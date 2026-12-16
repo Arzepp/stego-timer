@@ -1490,9 +1490,9 @@
     el("path", { d: "M0 -47 L6 -45 L0 -43 Z", fill: YL }, boat);
     el("path", { d: "M30 -1 q4 -1 7 1", stroke: "#fff", "stroke-width": 1.6, fill: "none", "stroke-linecap": "round" }, boat);   // little bow wave
     // a big letter on a white disc in the middle of its side; flipped back so it never reads backwards
-    const lg = el("g", { transform: "translate(0 -15)" }, boat), lf = el("g", {}, lg);
-    el("circle", { r: 12, fill: "#fff", stroke: GRD, "stroke-width": 1.6 }, lf);
-    const letter = el("text", { y: 6.6, "text-anchor": "middle", "font-size": 19, "font-weight": 800, fill: GRD, "font-family": 'ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif' }, lf);
+    const lg = el("g", { transform: "translate(0 -17)" }, boat), lf = el("g", {}, lg);
+    el("circle", { r: 17.5, fill: "#fff", stroke: GRD, "stroke-width": 2 }, lf);
+    const letter = el("text", { y: 9.6, "text-anchor": "middle", "font-size": 28, "font-weight": 800, fill: GRD, "font-family": 'ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif' }, lf);
     letter.textContent = "A";
     return { wake, boat, letter, lf };
   }
