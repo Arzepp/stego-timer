@@ -291,7 +291,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 50</div>
+    <div id="ver">version 51</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -483,15 +483,21 @@
       }
     });
   }
+  // a party cone hat on a canvas: brim centre at (x, y), s = size (1 = 13 wide, 19 tall), col = the hat, matched to whoever wears it
+  const hatTrim = col => String(col).toUpperCase() === "#F6C445" ? "#fff" : "#F6C445";
+  function cHat(c, x, y, s, rot, col) {
+    c.save(); c.translate(x, y); c.rotate(rot); c.scale(s, s);
+    cP(c, "M-6.5 0 L0 -19 L6.5 0 Z", col); cP(c, "M-4.2 -6 L-2.3 -11 L2.3 -11 L4.2 -6 Z", "rgba(255,255,255,.55)");
+    cE(c, -2.4, -3, 1.1, 1.1, col === "#E85D75" ? "#fff" : "#E85D75"); cE(c, 2.4, -4, 1.1, 1.1, col === "#3FA7D6" ? "#fff" : "#3FA7D6");
+    cE(c, 0, 0, 7.5, 2, hatTrim(col)); cE(c, 0, -20, 2.8, 2.8, hatTrim(col));
+    c.restore();
+  }
   function figAcc(c, F, o) {
     const [hx, hy, hr] = F.head, s = hr / 8, cap = o.capCol || capColour();
     if (!o.acc || o.acc === "none") return;
     c.save();
     if (o.acc === "party") {
-      c.translate(hx - hr * .3, hy - hr * .78); c.rotate(-.3); c.scale(s, s);
-      cP(c, "M-6.5 0 L0 -19 L6.5 0 Z", cap); cP(c, "M-4.2 -6 L-2.3 -11 L2.3 -11 L4.2 -6 Z", "rgba(255,255,255,.55)");
-      cE(c, -2.4, -3, 1.1, 1.1, "#E85D75"); cE(c, 2.4, -4, 1.1, 1.1, "#3FA7D6");
-      cE(c, 0, 0, 7.5, 2, "#F6C445"); cE(c, 0, -20, 2.8, 2.8, "#F6C445");
+      cHat(c, hx - hr * .3, hy - hr * .78, s, -.3, cap);
     } else if (o.acc === "nightcap") {
       c.translate(hx + hr * .12, hy - hr * .6); c.rotate(-.1); c.scale(s * 1.05, s * 1.05);
       cP(c, "M10 0 Q9 -17 -2 -19 Q-15 -19 -22 -5 Q-12 -12 -6 -8 Q-9 -4 -10 0 Z", cap);
@@ -978,7 +984,7 @@
     el("ellipse", { cx: 0, cy: 0, rx: 7.5, ry: 2, fill: pom }, h); el("circle", { cx: 0, cy: -18, r: 2.8, fill: pom }, h);
     return g;
   }
-  function svgBalloon(parent, kind, col, w) {
+  function svgBalloon(parent, kind, col, w, hat) {   // hat: colour of a party hat on its head (none if left out)
     const g = el("g", {}, parent), knotY = w * .36;
     const E = (x, y, rx, ry, f, extra = {}) => el("ellipse", Object.assign({ cx: x * w, cy: y * w, rx: rx * w, ry: ry * w, fill: f }, extra), g);
     const P = (pts, f) => el("path", { d: "M" + pts.map(([x, y]) => `${(x * w).toFixed(1)} ${(y * w).toFixed(1)}`).join(" L") + " Z", fill: f }, g);
@@ -1000,6 +1006,12 @@
     }
     el("path", { d: `M${.18 * w} ${.17 * w} Q${.3 * w} ${.24 * w} ${.42 * w} ${.14 * w}`, stroke: INK, "stroke-width": Math.max(1, w * .03), fill: "none", "stroke-linecap": "round" }, g);
     E(.02, .08, .06, .04, "rgba(232,93,117,.35)"); E(-.24, -.2, .06, .11, "rgba(255,255,255,.35)", { transform: `rotate(-29 ${-.24 * w} ${-.2 * w})` });
+    if (hat) {   // perched on the back of the head, behind the horns or plates
+      const hg = el("g", { transform: `translate(${(-.2 * w).toFixed(1)} ${(-.36 * w).toFixed(1)}) rotate(-22) scale(${(w / 40).toFixed(3)})` }, g);
+      el("path", { d: "M-6.5 0 L0 -19 L6.5 0 Z", fill: hat }, hg);
+      el("path", { d: "M-4.2 -6 L-2.3 -11 L2.3 -11 L4.2 -6 Z", fill: "rgba(255,255,255,.55)" }, hg);
+      el("ellipse", { cx: 0, cy: 0, rx: 7.5, ry: 2, fill: hatTrim(hat) }, hg); el("circle", { cx: 0, cy: -20, r: 2.8, fill: hatTrim(hat) }, hg);
+    }
     return g;
   }
   function svgCrab(parent, x, y, s, col) {
@@ -2210,8 +2222,10 @@
     } else {
       if (!nextParty) nextParty = pickParty();
       const f = PARTY_FIG[nextParty];
-      if (f) figImage(holder, renderFig(f, { ph: .25, col: f === "crab" ? "#E8623F" : pick(DREAM_COLS) }), 0, 0, 1.15);
-      else svgBalloon(el("g", { class: "floaty" }, el("g", { transform: "translate(0 -58)" }, holder)), pick(Object.keys(DINOS)), pick(DREAM_COLS), 42);
+      // the figure waiting at the finish already has its party hat on, in its own colour
+      const col = f === "crab" ? "#E8623F" : pick(DREAM_COLS);
+      if (f) figImage(holder, renderFig(f, { ph: .25, col, acc: "party", capCol: col }), 0, 0, 1.15);
+      else svgBalloon(el("g", { class: "floaty" }, el("g", { transform: "translate(0 -58)" }, holder)), pick(Object.keys(DINOS)), col, 42, col);
     }
   }
   function applyTrack() {
@@ -2422,6 +2436,7 @@
       // cheek + shine
       ctx.fillStyle = "rgba(232,93,117,.35)"; ctx.fill(ell(w * .02, w * .08, w * .06, w * .04));
       ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.fill(ell(-w * .24, -w * .2, w * .06, w * .11, -.5));
+      cHat(ctx, -w * .2, -w * .36, w / 40, -.38, col);   // party hat in the balloon's own colour
       ctx.restore();
     };
     // fireworks
@@ -2519,6 +2534,7 @@
           ctx.strokeStyle = "#fff"; ctx.lineWidth = .9; ctx.beginPath(); ctx.moveTo(-6.2, -11.2); ctx.quadraticCurveTo(0, -13.2, 6.2, -11.2); ctx.stroke();
           ctx.strokeStyle = "rgba(0,0,0,.14)"; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(-5, -14); ctx.quadraticCurveTo(0, -17.5, 5, -14.5); ctx.stroke();
           F(ell(2.4, -18, 2.6, 1.8, -.4), c.towel); break;
+        case "none": cHat(ctx, 0, -10.6, .55, -.12, C); break;   // party crabs wear party hats in their own colour
       }
       ctx.restore();
     };
@@ -2549,10 +2565,11 @@
       ctx.fillStyle = "#D9483B"; ctx.beginPath(); ctx.arc(35, -29.5, 7.3, Math.PI, 0); ctx.fill(); Fl(tri([41, -31, 46, -34, 46, -27]), "#D9483B");
       Fl(ell(37.6, -28.5, 2, 2), "#1F2A33"); Ln([31, -32.5, 41, -28], "#1F2A33", .8); Fl(ell(32.4, -28.5, .9, .9), "#1F2A33");
       Qd(31.5, -25, 35, -22.5, 38.5, -25, "#1F2A33", 1);
-      // pirate 2: tricorn hat with a telescope
+      cHat(ctx, 34, -35.5, .6, -.2, "#E85D75");   // party hat on top of the bandana, the colour of the shirt
+      // pirate 2: party hat (the colour of the shirt) and a telescope
       Rc(-42, -22, 14, 20, "#3FA7D6"); Rc(-42, -16, 14, 2.5, "#fff"); Rc(-42, -10, 14, 2.5, "#fff");
       Fl(ell(-35, -29, 7, 7), sk[1]);
-      Fl(ell(-35, -36.5, 10, 2.8), "#1F2A33"); Fl(ell(-35, -38.5, 6, 4), "#1F2A33"); Fl(ell(-35, -38.5, 1.4, 1.4), "#fff");
+      cHat(ctx, -35, -34.5, .62, .2, "#3FA7D6");
       Fl(ell(-37.4, -29, .9, .9), "#1F2A33"); Fl(ell(-32.6, -29, .9, .9), "#1F2A33");
       Qd(-38, -25, -35, -22.5, -32, -25, "#1F2A33", 1);
       Ln([-29, -20, -20, -32], "#F6C445", 3.4); Fl(ell(-20, -32.5, 2, 2), "#B07A4A");
@@ -2583,6 +2600,7 @@
       Fl(ell(-1.6, -37.4, .6, .6), "#1F2A33"); Fl(ell(1.6, -37.4, .6, .6), "#1F2A33");
       Fl(ell(-2.8, -35.8, 1, .6), "rgba(232,93,117,.4)"); Fl(ell(2.8, -35.8, 1, .6), "rgba(232,93,117,.4)");
       Qd(-1, -35.4, 0, -34.6, 1, -35.4, "#1F2A33", .5);
+      cHat(ctx, -2.2, -42.4, .55, -.45, b.dress);   // party hat, the colour of her dress
       ctx.restore();
     };
     const drawSparkle = (x, y, r, col) => {
@@ -2608,8 +2626,7 @@
       Ln([-1, -24, 3, -21], "#3E9B4F", 3); Fl(ell(3.2, -21, 1.5, 1.5), e.skin);
       Fl(tri([-5, -32, -10.5, -35, -5, -28.5]), e.skin); Fl(tri([5, -32, 10.5, -35, 5, -28.5]), e.skin);
       Fl(ell(0, -31, 5.6, 5.4), e.skin);
-      Fl(tri([-6, -33.5, 6, -33.5, 2, -46]), "#3E9B4F"); Fl(tri([1, -44, 3.2, -46.6, 9.5, -42]), "#3E9B4F");
-      Fl(ell(9.8, -41.6, 1.8, 1.8), "#fff"); Fl(ell(0, -33.4, 6.4, 1.5), "#E85D75");
+      cHat(ctx, 0, -33.6, .85, .15, e.present);   // party hat instead of the elf hat, the colour of the present
       Fl(ell(1, -31, .7, .7), "#1F2A33"); Fl(ell(3.6, -31, .7, .7), "#1F2A33"); Fl(ell(5.2, -29.6, .9, .9), "rgba(0,0,0,.12)");
       Fl(ell(-.6, -28.8, 1, .6), "rgba(232,93,117,.4)"); Qd(1, -28.2, 2.6, -27, 4.2, -28.4, "#1F2A33", .6);
       ctx.restore();
@@ -2668,7 +2685,7 @@
     // ---- skeletons dancing across in two conga lines ----
     const skels = [];
     if (has("skeletons")) for (let row = 0; row < 2; row++) for (let k = 0; k < (reduce ? 2 : 5); k++)
-      skels.push({ dir: row ? -1 : 1, lane: H * (.55 + row * .22), delay: row * 2600 + k * 950, speed: 58, ph: Math.random(), s: 2.2 });
+      skels.push({ dir: row ? -1 : 1, lane: H * (.55 + row * .22), delay: row * 2600 + k * 950, speed: 58, ph: Math.random(), s: 2.2, hat: DREAM_COLS[(row * 5 + k) % DREAM_COLS.length] });
     const t0 = performance.now(); let last = t0;
     (function step(now) {
       if (my !== celebToken) return;
@@ -2752,7 +2769,7 @@
         if (x < -70 || x > W + 70) continue; alive++;
         const ph = ((t / 650) + sk.ph) % 1;
         ctx.save(); ctx.globalAlpha = fade; ctx.translate(x, sk.lane - Math.abs(Math.sin(ph * TAU)) * 10); ctx.rotate(Math.sin(ph * TAU) * .08); ctx.scale(sk.s, sk.s);
-        drawFig(ctx, "skeleton", { ph, dance: true, eyes: "open", acc: "none", col: "#fff" });
+        drawFig(ctx, "skeleton", { ph, dance: true, eyes: "open", acc: "party", capCol: sk.hat, col: "#fff" });
         ctx.restore();
       }
       for (const b of boats) {
