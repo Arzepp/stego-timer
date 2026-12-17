@@ -291,7 +291,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 51</div>
+    <div id="ver">version 52</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -1188,7 +1188,7 @@
       const s = el("svg", { viewBox: "-94 -98 166 102" }, b);
       DINOS[k].draw(el("g", {}, s));
       const t = document.createElement("span"); t.textContent = DINOS[k].name; b.appendChild(t);
-      b.onclick = () => { setDino(k); save(); reset(); };
+      b.onclick = () => chooseFigure(k);
       box.appendChild(b);
     }
     for (const k in FIGS) {
@@ -1196,7 +1196,7 @@
       b.className = "dbtn"; b.dataset.kind = k; b.setAttribute("aria-label", FIGS[k].name);
       const im = document.createElement("img"); im.alt = ""; im.src = renderFig(k, {}).url; b.appendChild(im);
       const t = document.createElement("span"); t.textContent = FIGS[k].name; b.appendChild(t);
-      b.onclick = () => { setDino(k); save(); reset(); };
+      b.onclick = () => chooseFigure(k);
       box.appendChild(b);
     }
     window.__refreshFigButtons = () => box.querySelectorAll(".dbtn img").forEach(im => { im.src = renderFig(im.parentNode.dataset.kind, {}).url; });
@@ -2308,6 +2308,16 @@
     if (hadPj || (fig && fig.static)) setDino(settings.kind);
     if (pathActive()) { pathFlip = 1; buildPathDest(); }
     lockScreen(false); updateButtons(); draw();
+  }
+  // Swapping the walker keeps the timer where it is (Alex: only Reset or a new time restarts it).
+  function chooseFigure(k) {
+    setDino(k); save();
+    if (done) {
+      if (settings.bath) { if (svg.classList.contains("drained")) towelUp(); }
+      else if (settings.bedtime) { nextSpot = lastSpot; if (pathActive()) buildPathDest(true); else buildBed(k); }
+      else partyHat(k);
+    }
+    draw();
   }
   function finish() {
     running = false; done = true; elapsedBefore = settings.durMs; clearTimeout(endTimer); cancelAnimationFrame(rafId);
