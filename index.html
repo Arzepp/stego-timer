@@ -291,7 +291,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 53</div>
+    <div id="ver">version 54</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -2084,7 +2084,8 @@
     const at = d => pts[Math.max(0, Math.min(pts.length - 1, Math.round(d / 2)))];
     // a new train (a fresh random mix of cars and colours) comes in from the top left, rolls all the way across and goes off the bottom right, then the next one a few seconds later.
     // It goes at half the pace it used to (a trip of 32 s instead of 16 s on wide screens).
-    const run = len + 180 * sc, speed = Math.max(50, run / 16) / 2, period = Math.ceil(run / speed) + 6;
+    // Trains come half as often as they used to: each one gets twice the old slot (its trip + 6 s), so the track stays empty for a while between trains.
+    const run = len + 180 * sc, speed = Math.max(50, run / 16) / 2, period = 2 * (Math.ceil(run / speed) + 6);
     let train = null, pass = -1;
     const newTrain = () => { tg.innerHTML = ""; train = drawTrain(tg, night); };
     // plenty of smoke from the chimney: puffs are let go where the engine is, then drift up, grow and fade, so a long cloud trails behind it
