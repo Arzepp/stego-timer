@@ -291,7 +291,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 52</div>
+    <div id="ver">version 53</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -442,6 +442,24 @@
         cE(c, 5.2, -29.6, .9, .9, "rgba(0,0,0,.12)"); cE(c, -.6, -28.8, 1, .6, "rgba(232,93,117,.45)");
         cQ(c, "M1 -28.2 Q2.6 -27 4.2 -28.4", CINK, .6);
       } },
+    spider: { name: "Spider", title: "Spider Timer", k: 3.6, headX: 8, head: [0, -11, 8], eyes: [[-3, -10, 2.3], [3, -10, 2.3]], torso: [0, -10, 7.5, 6.5], box: [-24, -40, 24, 3],
+      // Alex: just a round face with small straight legs; it walks by rocking side to side (legs don't move on their own)
+      rock: o => Math.sin(o.ph * TAU) * (o.dance ? .3 : .16),
+      body(c, o) {
+        const [h, s, l] = hexToHsl(o.col), D = hsl(h, s, l - 18);
+        [10, 30, 50, 70].forEach(deg => [-1, 1].forEach(sd => {
+          const t = deg * Math.PI / 180, cx = Math.cos(t) * sd, sy = Math.sin(t);
+          cL(c, [cx * 6, -11.5 + sy * 6, cx * 12.5, -11.5 + sy * 12.5], D, 1.8);
+        }));
+      },
+      headDraw(c, o) {
+        const [h, s, l] = hexToHsl(o.col), D = hsl(h, s, l - 18);
+        // a plain round body that is also the face
+        cE(c, 0, -11, 8.4, 8.4, D); cE(c, 0, -11, 7.6, 7.6, o.col);
+        cE(c, -4, -14.4, 2.2, 1.3, "rgba(255,255,255,.3)", -.6);
+        cE(c, -5, -6.6, 1.6, 1, "rgba(232,93,117,.55)"); cE(c, 5, -6.6, 1.6, 1, "rgba(232,93,117,.55)");
+        cQ(c, "M-2 -6.2 Q0 -4.2 2 -6.2", CINK, .9);
+      } },
     skeleton: { name: "Skeleton", title: "Skeleton Timer", k: 1.8, headX: 8, head: [0, -38.5, 7.2], eyes: [[-2.7, -38.8, 2], [2.7, -38.8, 2]], socket: true, lid: "#F4F1EA",
       torso: [0, -24, 7, 8], box: [-24, -68, 24, 6],
       body(c, o) {
@@ -526,8 +544,10 @@
   }
   function drawFig(c, kind, o, headOnly) {
     const F = FIGS[kind];
+    c.save(); if (F.rock && !headOnly) c.rotate(F.rock(o));   // rocking figures tip side to side about their feet
     if (!headOnly) { F.body(c, o); if (o.acc === "towel") bodyTowel(c, F, o); }
     F.headDraw(c, o); figEyes(c, F, o); figAcc(c, F, o);
+    c.restore();
   }
   function renderFig(kind, opts = {}, headOnly = false) {
     const F = FIGS[kind], [hx, hy, hr] = F.head;
@@ -1035,6 +1055,19 @@
     ballerinas(d) { dreamFigs(d, "ballerina", { dance: true }); },
     elves(d) { dreamFigs(d, "elf"); },
     skeletons(d) { dreamFigs(d, "skeleton", { dance: true, gap: 7 }); },   // skeletons stand closer together
+    spiders(d) {
+      // one spider hanging in the middle of its web, a party spider dancing beside it
+      const cs = DREAM_COLS.slice().sort(() => Math.random() - .5), cx = -22, cy = -88, R = 14;
+      const web = el("g", { stroke: "#C3CDD6", "stroke-width": .6, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, d);
+      for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; el("path", { d: `M${cx} ${cy} L${(cx + Math.cos(a) * R).toFixed(1)} ${(cy + Math.sin(a) * R).toFixed(1)}` }, web); }
+      [5, 9.5, 14].forEach(r => el("path", { d: Array.from({ length: 9 }, (_, i) => `${i ? "L" : "M"}${(cx + Math.cos(i / 8 * TAU) * r).toFixed(1)} ${(cy + Math.sin(i / 8 * TAU) * r).toFixed(1)}`).join(" ") }, web));
+      el("ellipse", { cx: -10, cy: -70, rx: 27, ry: 3.2, fill: "#E3E8EE" }, d);
+      const hang = renderFig("spider", { ph: .25, dance: true, col: cs[0] }), hs = .8 / hang.k;   // body about 13 across
+      el("path", { d: `M${cx} ${cy - R - 3} L${cx} ${cy - 1}`, stroke: "#C3CDD6", "stroke-width": .6 }, d);
+      figImage(d, hang, cx, cy + 1, hs, [0, -11]);
+      const r = renderFig("spider", { ph: .75, dance: true, col: cs[1], acc: "party", capCol: cs[2] });
+      figImage(d, r, 8, -70, 1.05 / r.k);
+    },
     crabs(d) {
       el("ellipse", { cx: -10, cy: -70, rx: 28, ry: 4, fill: "#F2DDB0" }, d);
       el("path", { d: "M-34 -92 Q-29 -95 -24 -92 Q-19 -89 -14 -92", stroke: "#3FA7D6", "stroke-width": 1.6, fill: "none", "stroke-linecap": "round", opacity: .7 }, d);
@@ -1206,7 +1239,7 @@
   const pathActive = () => settings.track === "path" && !settings.bath;
   const PATH_SCALE = .55;
   let pathEl = null, pathLen = 0, pathFood = [], pathSteps = [], stepsShown = 0, pathFlip = 1, pathDestAt = null;
-  const PARTY_FIG = { monkeys: "monkey", crabs: "crab", pirates: "pirate", ballerinas: "ballerina", elves: "elf", skeletons: "skeleton" };
+  const PARTY_FIG = { monkeys: "monkey", crabs: "crab", pirates: "pirate", ballerinas: "ballerina", elves: "elf", skeletons: "skeleton", spiders: "spider" };
   function buildPath() {
     const ps = $("pathSvg"), W = viewW(), H = viewH();
     ps.setAttribute("viewBox", `0 0 ${W} ${H}`);
@@ -2346,7 +2379,7 @@
   }
   function bathEnding() { runBathEnding(pick(BATH_ENDINGS.filter(b => b !== lastBath))); }
   window.__bath = runBathEnding;
-  const PARTIES = ["balloons", "monkeys", "crabs", "pirates", "ballerinas", "elves", "skeletons"];
+  const PARTIES = ["balloons", "monkeys", "crabs", "pirates", "ballerinas", "elves", "skeletons", "spiders"];
   let nextParty = "", nextSpot = "";
   let lastParty = "", celebToken = 0;
   function pickParty() { return pick(PARTIES.filter(p => p !== lastParty)); }
@@ -2696,6 +2729,11 @@
     const skels = [];
     if (has("skeletons")) for (let row = 0; row < 2; row++) for (let k = 0; k < (reduce ? 2 : 5); k++)
       skels.push({ dir: row ? -1 : 1, lane: H * (.55 + row * .22), delay: row * 2600 + k * 950, speed: 58, ph: Math.random(), s: 2.2, hat: DREAM_COLS[(row * 5 + k) % DREAM_COLS.length] });
+    // ---- spiders: party spiders drop down on silk threads, bob and wiggle, then climb back up ----
+    const spiders = [];
+    if (has("spiders")) { const m = reduce ? 3 : 7; for (let i = 0; i < m; i++)
+      spiders.push({ x: W * (.08 + .84 * (i + .5) / m) + (Math.random() - .5) * 20, drop: H * (.22 + Math.random() * .45), delay: i * (reduce ? 900 : 420) + Math.random() * 300,
+        col: DREAM_COLS[i % DREAM_COLS.length], hat: DREAM_COLS[(i + 3) % DREAM_COLS.length], ph: Math.random(), s: 2.6 + Math.random() * .5 }); }
     const t0 = performance.now(); let last = t0;
     (function step(now) {
       if (my !== celebToken) return;
@@ -2780,6 +2818,19 @@
         const ph = ((t / 650) + sk.ph) % 1;
         ctx.save(); ctx.globalAlpha = fade; ctx.translate(x, sk.lane - Math.abs(Math.sin(ph * TAU)) * 10); ctx.rotate(Math.sin(ph * TAU) * .08); ctx.scale(sk.s, sk.s);
         drawFig(ctx, "skeleton", { ph, dance: true, eyes: "open", acc: "party", capCol: sk.hat, col: "#fff" });
+        ctx.restore();
+      }
+      for (const sp of spiders) {
+        if (t < sp.delay) { alive++; continue; }
+        alive++;
+        const u = t - sp.delay, down = Math.min(1, u / 1800), up = Math.max(0, (t - (END - 2600)) / 1600);
+        const ease = v => v * v * (3 - 2 * v), y = sp.drop * ease(down) * (1 - ease(Math.min(1, up))) + Math.sin(u / 520 + sp.ph * 6) * 8 * down - 40 * up;
+        const ph = (u / 700 + sp.ph) % 1, sway = Math.sin(u / 900 + sp.ph * 6) * .08;
+        ctx.globalAlpha = fade * .6; ctx.strokeStyle = "#8A96A3"; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(sp.x, -5); ctx.lineTo(sp.x, y - 16 * sp.s); ctx.stroke();
+        // swing gently from where the thread holds its back
+        ctx.save(); ctx.globalAlpha = fade; ctx.translate(sp.x, y - 16 * sp.s); ctx.rotate(sway * 2); ctx.translate(0, 16 * sp.s); ctx.scale(sp.s, sp.s);
+        drawFig(ctx, "spider", { ph, dance: true, eyes: "open", acc: "party", capCol: sp.hat, col: sp.col });
         ctx.restore();
       }
       for (const b of boats) {
