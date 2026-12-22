@@ -291,7 +291,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 55</div>
+    <div id="ver">version 56</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -442,7 +442,7 @@
         cE(c, 5.2, -29.6, .9, .9, "rgba(0,0,0,.12)"); cE(c, -.6, -28.8, 1, .6, "rgba(232,93,117,.45)");
         cQ(c, "M1 -28.2 Q2.6 -27 4.2 -28.4", CINK, .6);
       } },
-    spider: { name: "Spider", title: "Spider Timer", k: 2.5, headX: 8, head: [0, -11, 8], eyes: [[-3, -10, 2.3], [3, -10, 2.3]], torso: [0, -10, 7.5, 6.5], box: [-24, -40, 24, 3],
+    spider: { name: "Spider", title: "Spider Timer", k: 2.5, headX: 8, hatK: .75, head: [0, -11, 8], eyes: [[-3, -10, 2.3], [3, -10, 2.3]], torso: [0, -10, 7.5, 6.5], box: [-24, -40, 24, 3],
       // Alex: just a round face with small straight legs; it walks by rocking side to side (legs don't move on their own)
       rock: o => Math.sin(o.ph * TAU) * (o.dance ? .3 : .16),
       body(c, o) {
@@ -510,8 +510,9 @@
     cE(c, 0, 0, 7.5, 2, hatTrim(col)); cE(c, 0, -20, 2.8, 2.8, hatTrim(col));
     c.restore();
   }
+  // hatK: makes everything a figure wears on its head smaller (or bigger) than its head size would give
   function figAcc(c, F, o) {
-    const [hx, hy, hr] = F.head, s = hr / 8, cap = o.capCol || capColour();
+    const [hx, hy, hr] = F.head, s = hr / 8 * (F.hatK || 1), cap = o.capCol || capColour();
     if (!o.acc || o.acc === "none") return;
     c.save();
     if (o.acc === "party") {
