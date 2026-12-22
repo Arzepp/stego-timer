@@ -291,7 +291,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 57</div>
+    <div id="ver">version 58</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -346,7 +346,7 @@
   const TAU = Math.PI * 2;
   // art units: feet at y=0, facing right; k = svg units per art unit when walking
   const FIGS = {
-    monkey: { name: "Monkey", title: "Monkey Timer", k: 1.75, headX: 12, head: [0, -38, 10], eyes: [[-3.2, -40.5, 1.7], [3.2, -40.5, 1.7]], lid: "#E8C39E",
+    monkey: { name: "Monkey", title: "Monkey Timer", k: 1.75, headX: 12, hatK: .75, hatUp: 3.5, head: [0, -38, 10], eyes: [[-3.2, -40.5, 1.7], [3.2, -40.5, 1.7]], lid: "#E8C39E",
       torso: [0, -22, 9, 10], box: [-28, -70, 28, 6],
       body(c, o) {
         const B = "#8B5A3C", a = Math.sin(o.ph * TAU), up = o.dance ? -16 : 0;
@@ -515,25 +515,26 @@
     shape: "M10 0 Q9 -17 -2 -19 Q-15 -19 -22 -5 Q-12 -12 -6 -8 Q-9 -4 -10 0 Z",
     stars: [[3.8, -12.6, 2.9], [-3.6, -14.8, 2.3], [-.8, -7.6, 2], [6.6, -6.4, 1.8], [-11, -14, 1.7]], tip: [-22, -4.5, 6.4] };
   // hatK: makes everything a figure wears on its head smaller (or bigger) than its head size would give
+  // hatUp: lifts the caps and towel that come down over the forehead, so the eyes stay clear
   function figAcc(c, F, o) {
-    const [hx, hy, hr] = F.head, s = hr / 8 * (F.hatK || 1), cap = o.capCol || capColour();
+    const [hx, hy, hr] = F.head, s = hr / 8 * (F.hatK || 1), up = F.hatUp || 0, cap = o.capCol || capColour();
     if (!o.acc || o.acc === "none") return;
     c.save();
     if (o.acc === "party") {
       cHat(c, hx - hr * .3, hy - hr * .78, s, -.3, cap);
     } else if (o.acc === "nightcap") {
-      c.translate(hx + hr * .12, hy - hr * .6); c.rotate(-.1); c.scale(s * 1.05, s * 1.05);
+      c.translate(hx + hr * .12, hy - hr * .6 - up); c.rotate(-.1); c.scale(s * 1.05, s * 1.05);
       cP(c, CAP.shape, CAP.main);
       [...CAP.stars, CAP.tip].forEach(([x, y, r]) => cP(c, starPath(x, y, r, r * .48), CAP.star));
       c.fillStyle = CAP.band; c.beginPath(); c.roundRect(-12, -3.5, 24, 6, 3); c.fill();
     } else if (o.acc === "shower") {
-      c.translate(hx, hy - hr * .42); c.scale(s, s);
+      c.translate(hx, hy - hr * .42 - up); c.scale(s, s);
       cP(c, "M-12 0 Q-12 -15 0 -16 Q12 -15 12 0 Z", cap);
       [[-6, -8], [0, -12.5], [5, -6], [-1, -4.5], [7, -11]].forEach(([x, y]) => cE(c, x, y, 1.3, 1.3, "rgba(255,255,255,.8)"));
       for (let i = -12; i <= 12; i += 3) cE(c, i, .6, 2.3, 2.3, cap);
     } else if (o.acc === "towel") {
       const [th, ts, tl] = hexToHsl(o.towel), shade = hsl(th, ts, tl - 12);
-      c.translate(hx, hy - hr * .5); c.scale(s, s);
+      c.translate(hx, hy - hr * .5 - up); c.scale(s, s);
       cP(c, "M-12 1 Q-13 -14 0 -17 Q13 -15 12 1 Z", o.towel); cE(c, 0, 0, 12.5, 4, o.towel);
       cQ(c, "M-11 0 Q0 -4.5 11 0", "#fff", 1.8); cQ(c, "M-10 -6 Q0 -14 10 -7 M-7 -11 Q2 -17 9 -12", shade, 1.4);
       cE(c, 4, -17, 4.6, 3, o.towel, -.44); cE(c, 7.5, -20.5, 2.8, 2, shade, -.44);
@@ -1002,7 +1003,7 @@
     [-3.2, 3.2].forEach(x => el("ellipse", { cx: x, cy: 8.5, rx: 1.5, ry: 1.7, fill: INK }, g));
     [-1.3, 1.3].forEach(x => el("ellipse", { cx: x, cy: 13, rx: .7, ry: .6, fill: INK }, g));
     el("path", { d: "M-3 15.5 Q0 18.5 3 15.5", stroke: INK, "stroke-width": 1.3, fill: "none", "stroke-linecap": "round" }, g);
-    const h = el("g", { transform: "translate(6 3.5) rotate(37)" }, g);
+    const h = el("g", { transform: `translate(6 3.5) rotate(37) scale(${FIGS.monkey.hatK})` }, g);
     el("path", { d: "M-6.5 0 L0 -17 L6.5 0 Z", fill: hat }, h);
     el("path", { d: "M-4.2 -6 L-2.3 -11 L2.3 -11 L4.2 -6 Z", fill: "#fff", opacity: .6 }, h);
     el("ellipse", { cx: 0, cy: 0, rx: 7.5, ry: 2, fill: pom }, h); el("circle", { cx: 0, cy: -18, r: 2.8, fill: pom }, h);
@@ -2518,7 +2519,7 @@
       ctx.fill(ell(-1.3, 13, .7, .6)); ctx.fill(ell(1.3, 13, .7, .6));
       ctx.strokeStyle = "#1F2A33"; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(-3, 15.5); ctx.quadraticCurveTo(0, 18.5, 3, 15.5); ctx.stroke();
       // party hat, tilted to the side
-      ctx.save(); ctx.translate(6, 3.5); ctx.rotate(.65);
+      ctx.save(); ctx.translate(6, 3.5); ctx.rotate(.65); ctx.scale(FIGS.monkey.hatK, FIGS.monkey.hatK);
       ctx.fillStyle = hat; ctx.fill(tri([-6.5, 0, 0, -17, 6.5, 0]));
       ctx.fillStyle = "rgba(255,255,255,.6)"; ctx.fill(tri([-4.2, -6, -2.3, -11, 2.3, -11, 4.2, -6]));
       ctx.fillStyle = pom; ctx.fill(ell(0, 0, 7.5, 2)); ctx.fill(ell(0, -18, 2.8, 2.8));
