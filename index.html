@@ -291,7 +291,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 56</div>
+    <div id="ver">version 57</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -510,6 +510,10 @@
     cE(c, 0, 0, 7.5, 2, hatTrim(col)); cE(c, 0, -20, 2.8, 2.8, hatTrim(col));
     c.restore();
   }
+  // starry nightcap, shared by the canvas figures and the svg dinosaurs: always blue, so it never reads as a Santa hat
+  const CAP = { main: "#4A68CC", band: "#6C8AE6", star: "#FFD65A",
+    shape: "M10 0 Q9 -17 -2 -19 Q-15 -19 -22 -5 Q-12 -12 -6 -8 Q-9 -4 -10 0 Z",
+    stars: [[3.8, -12.6, 2.9], [-3.6, -14.8, 2.3], [-.8, -7.6, 2], [6.6, -6.4, 1.8], [-11, -14, 1.7]], tip: [-22, -4.5, 6.4] };
   // hatK: makes everything a figure wears on its head smaller (or bigger) than its head size would give
   function figAcc(c, F, o) {
     const [hx, hy, hr] = F.head, s = hr / 8 * (F.hatK || 1), cap = o.capCol || capColour();
@@ -519,9 +523,9 @@
       cHat(c, hx - hr * .3, hy - hr * .78, s, -.3, cap);
     } else if (o.acc === "nightcap") {
       c.translate(hx + hr * .12, hy - hr * .6); c.rotate(-.1); c.scale(s * 1.05, s * 1.05);
-      cP(c, "M10 0 Q9 -17 -2 -19 Q-15 -19 -22 -5 Q-12 -12 -6 -8 Q-9 -4 -10 0 Z", cap);
-      cP(c, "M-2 -19 Q-9 -18.5 -13 -14 Q-7 -15 -1 -12.5 Z", "rgba(255,255,255,.35)");
-      cR(c, -12, -3.5, 24, 6, "#fff"); cE(c, -22, -5, 4.5, 4.5, "#fff");
+      cP(c, CAP.shape, CAP.main);
+      [...CAP.stars, CAP.tip].forEach(([x, y, r]) => cP(c, starPath(x, y, r, r * .48), CAP.star));
+      c.fillStyle = CAP.band; c.beginPath(); c.roundRect(-12, -3.5, 24, 6, 3); c.fill();
     } else if (o.acc === "shower") {
       c.translate(hx, hy - hr * .42); c.scale(s, s);
       cP(c, "M-12 0 Q-12 -15 0 -16 Q12 -15 12 0 Z", cap);
@@ -552,7 +556,8 @@
   }
   function renderFig(kind, opts = {}, headOnly = false) {
     const F = FIGS[kind], [hx, hy, hr] = F.head;
-    const box = headOnly ? [hx - hr * 3, hy - hr * 3.6, hx + hr * 3, hy + hr * 2] : F.box;
+    const box = headOnly ? [hx - hr * 3, hy - hr * 3.6, hx + hr * 3, hy + hr * 2] : F.box.slice();
+    if (opts.acc === "nightcap") box[0] = Math.min(box[0], hx - hr * (F.hatK || 1) * 3.9);   // room for the star on the tip
     const k = headOnly ? 11 / hr : F.k, px = k * 3;
     const cv = document.createElement("canvas");
     cv.width = Math.ceil((box[2] - box[0]) * px); cv.height = Math.ceil((box[3] - box[1]) * px);
@@ -803,13 +808,12 @@
     }}
   };
 
-  function nightcap(parent, x, y, sc, rot, fill = "var(--cap)") {
+  function nightcap(parent, x, y, sc, rot) {
     const outer = el("g", { transform: `translate(${x} ${y}) rotate(${rot}) scale(${sc})` }, parent);
     const g = el("g", { class: "capInner" }, outer);
-    el("path", { d: "M10 0 Q9 -17 -2 -19 Q-15 -19 -22 -5 Q-12 -12 -6 -8 Q-9 -4 -10 0 Z", fill }, g);
-    el("path", { d: "M-2 -19 Q-9 -18.5 -13 -14 Q-7 -15 -1 -12.5 Z", fill: "rgba(255,255,255,.35)" }, g);
-    el("rect", { x: -12, y: -3.5, width: 24, height: 6, rx: 3, fill: "#fff" }, g);
-    el("circle", { cx: -22, cy: -5, r: 4.5, fill: "#fff" }, g);
+    el("path", { d: CAP.shape, fill: CAP.main }, g);
+    [...CAP.stars, CAP.tip].forEach(([sx, sy, r]) => el("path", { d: starPath(sx, sy, r, r * .48), fill: CAP.star }, g));
+    el("rect", { x: -12, y: -3.5, width: 24, height: 6, rx: 3, fill: CAP.band }, g);
     return outer;
   }
   function partyHat(kind) {
@@ -887,7 +891,6 @@
     }
     d.insertBefore(g, d.querySelector(".leg.legA.d-main") || d.querySelector(".head"));
     dressForBed(d, settings.kind);
-    d.querySelectorAll(".capInner path:first-child").forEach(n => n.setAttribute("fill", pj));
   }
   function buildTowel(kind) {
     const g = $("bedScene"); g.innerHTML = "";
@@ -912,9 +915,9 @@
   /* ---------- bedtime: sleeping spots ---------- */
   const WOOD = "#B07A4A", WOOD2 = "#8A5A3B";
   function dinoColours(hex) {
-    if (!hex) return { main: "var(--dino)", dark: "var(--dino-dark)", light: "var(--dino-light)", cap: "var(--cap)" };
+    if (!hex) return { main: "var(--dino)", dark: "var(--dino-dark)", light: "var(--dino-light)" };
     const [h, s, l] = hexToHsl(hex);
-    return { main: hex, dark: hsl(h, s, l - 16), light: hsl(h, s - 10, l + 20), cap: hsl((h + 180) % 360, 65, 64) };
+    return { main: hex, dark: hsl(h, s, l - 16), light: hsl(h, s - 10, l + 20) };
   }
   // a tucked-in dinosaur; local coords: mattress top at y=-17, head on the right
   function sleeper(parent, kind, C, o = {}) {
@@ -960,7 +963,7 @@
     el("ellipse", { cx: 49, cy: -24, rx: 3, ry: 2, fill: "#E85D75", opacity: .4 }, head);
     if (kind === "trex") ["M57 -21.5 L59 -18 L61 -21.8 Z", "M62 -22.4 L63.8 -19.2 L65.5 -23 Z"].forEach(t => el("path", { fill: "#fff", d: t }, head));
     el("path", { d: "M56 -21.5 Q60.5 -19.5 66 -23", stroke: INK, "stroke-width": 1.4, fill: "none", "stroke-linecap": "round" }, head);
-    if (o.cap !== false) nightcap(head, 40, -38, .85, -18, C.cap);
+    if (o.cap !== false) nightcap(head, 40, -38, .85, -18);
     if (o.zzz !== false) [[66, -46, 9], [73, -58, 12], [82, -72, 15]].forEach(([x, y, f]) => {
       const t = el("text", { class: "zz", x, y, "font-size": f, "font-weight": 800, fill: "#fff" }, g); t.textContent = "z";
     });
@@ -1191,6 +1194,7 @@
     if (!fig) return;
     const r = renderFig(fig.kind, Object.assign(figLook(), opts));
     fig.img.setAttribute("href", r.url); fig.static = true;
+    fig.img.setAttribute("x", r.box[0] * r.k); fig.img.setAttribute("width", (r.box[2] - r.box[0]) * r.k);
   }
   function setDino(kind) {
     if (!DINOS[kind] && !FIGS[kind]) kind = "stego";
