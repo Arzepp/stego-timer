@@ -296,7 +296,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 62</div>
+    <div id="ver">version 63</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -465,6 +465,24 @@
         cE(c, -5, -6.6, 1.6, 1, "rgba(232,93,117,.55)"); cE(c, 5, -6.6, 1.6, 1, "rgba(232,93,117,.55)");
         cQ(c, "M-2 -6.2 Q0 -4.2 2 -6.2", CINK, .9);
       } },
+    ghost: { name: "Ghost", title: "Ghost Timer", k: 2.1, headX: 9, hatK: .85, hatUp: 3.5, lid: "#DCE3EC", head: [0, -25, 9], eyes: [[-3.4, -25.6, 1.8], [3.4, -25.6, 1.8]], torso: [0, -13, 10.5, 7], box: [-24, -62, 24, 5],
+      // no feet (though Alex likes that it still leaves footprints): it floats along just above the ground, bobbing up and down, with its hem rippling
+      lift: o => 3.5 + Math.sin(o.ph * TAU) * (o.dance ? 3 : 1.6),
+      body(c, o) {
+        const [h, s] = hexToHsl(o.col), OL = hsl(h, Math.min(s, 45), 74), up = this.lift(o), w = Math.sin(o.ph * TAU) * 1.2;
+        if (!o.air) cE(c, 0, up - .4, 9.5 - up * .4, 1.7, "rgba(31,42,51,.16)");   // its shadow stays on the ground (none up in the air)
+        const arm = sd => { const y = o.dance ? -25 : -14 + w * sd * .7; return `M${9 * sd} -18 Q${13 * sd} ${(y - 18) / 2} ${14.5 * sd} ${y}`; };
+        [-1, 1].forEach(sd => cQ(c, arm(sd), OL, 6.2));
+        const sheet = `M-11 -25 C-11 -40 11 -40 11 -25 L12 -3 Q${9 + w} 1.6 6 -2.4 Q${3 + w} 1.6 0 -2.4 Q${-3 + w} 1.6 -6 -2.4 Q${-9 + w} 1.6 -12 -3 Z`;
+        cQ(c, sheet, OL, 1.8); cP(c, sheet, "#fff");
+        [-1, 1].forEach(sd => cQ(c, arm(sd), "#fff", 4.4));
+      },
+      headDraw(c, o, headOnly) {
+        const [h, s] = hexToHsl(o.col);
+        if (headOnly) { cE(c, 0, -25, 11.4, 11.2, hsl(h, Math.min(s, 45), 74)); cE(c, 0, -25, 10.5, 10.3, "#fff"); }   // asleep, with just its head showing
+        cE(c, -6.6, -21.6, 1.9, 1.2, "rgba(232,93,117,.5)"); cE(c, 6.6, -21.6, 1.9, 1.2, "rgba(232,93,117,.5)");
+        cQ(c, "M-3 -21.6 Q0 -17.8 3 -21.6", CINK, 1.1);
+      } },
     skeleton: { name: "Skeleton", title: "Skeleton Timer", k: 1.8, headX: 8, head: [0, -38.5, 7.2], eyes: [[-2.7, -38.8, 2], [2.7, -38.8, 2]], socket: true, lid: "#F4F1EA",
       torso: [0, -24, 7, 8], box: [-24, -68, 24, 6],
       body(c, o) {
@@ -556,8 +574,9 @@
   function drawFig(c, kind, o, headOnly) {
     const F = FIGS[kind];
     c.save(); if (F.rock && !headOnly) c.rotate(F.rock(o));   // rocking figures tip side to side about their feet
+    if (F.lift && !headOnly) c.translate(0, -F.lift(o));   // floating figures hover above the ground
     if (!headOnly) { F.body(c, o); if (o.acc === "towel") bodyTowel(c, F, o); }
-    F.headDraw(c, o); figEyes(c, F, o); figAcc(c, F, o);
+    F.headDraw(c, o, headOnly); figEyes(c, F, o); figAcc(c, F, o);
     c.restore();
   }
   function renderFig(kind, opts = {}, headOnly = false) {
@@ -1078,6 +1097,16 @@
       const r = renderFig("spider", { ph: .75, dance: true, col: cs[1], acc: "party", capCol: cs[2] });
       figImage(d, r, 8, -70, 1.05 / r.k);
     },
+    ghosts(d) {
+      // two little ghosts floating in a patch of night sky, so they show up against the white bubble
+      const cs = DREAM_COLS.slice().sort(() => Math.random() - .5);
+      el("ellipse", { cx: -9, cy: -84, rx: 32, ry: 16, fill: "#3B4A86" }, d);
+      [[-9, -95, 2.4], [-33, -87, 1.8], [15, -88, 2], [-9, -74, 1.7]].forEach(([x, y, r]) => el("path", { d: starPath(x, y, r, r * .45), fill: "#FFD65A" }, d));
+      [[-20, 0, .25], [3, 1, .75]].forEach(([x, i, ph]) => {
+        const r = renderFig("ghost", { ph, dance: true, air: true, col: cs[i], acc: "party", capCol: cs[i] });
+        figImage(el("g", { class: "floaty", style: `animation-delay:${-i * .9}s` }, el("g", { transform: `translate(${x} -84)` }, d)), r, 0, 0, .62 / r.k, [0, -23]);
+      });
+    },
     crabs(d) {
       el("ellipse", { cx: -10, cy: -70, rx: 28, ry: 4, fill: "#F2DDB0" }, d);
       el("path", { d: "M-34 -92 Q-29 -95 -24 -92 Q-19 -89 -14 -92", stroke: "#3FA7D6", "stroke-width": 1.6, fill: "none", "stroke-linecap": "round", opacity: .7 }, d);
@@ -1276,7 +1305,7 @@
   const pathActive = () => settings.track === "path" && !settings.bath;
   const PATH_SCALE = .55;
   let pathEl = null, pathLen = 0, pathFood = [], pathSteps = [], stepsShown = 0, pathFlip = 1, pathDestAt = null, pathStops = [], heldAt = null, trainClock = 0;
-  const PARTY_FIG = { monkeys: "monkey", crabs: "crab", pirates: "pirate", ballerinas: "ballerina", elves: "elf", skeletons: "skeleton", spiders: "spider" };
+  const PARTY_FIG = { monkeys: "monkey", crabs: "crab", pirates: "pirate", ballerinas: "ballerina", elves: "elf", skeletons: "skeleton", spiders: "spider", ghosts: "ghost" };
   function buildPath() {
     const ps = $("pathSvg"), W = viewW(), H = viewH();
     ps.setAttribute("viewBox", `0 0 ${W} ${H}`);
@@ -2532,7 +2561,7 @@
   }
   function bathEnding() { runBathEnding(pick(BATH_ENDINGS.filter(b => b !== lastBath))); }
   window.__bath = runBathEnding;
-  const PARTIES = ["balloons", "monkeys", "crabs", "pirates", "ballerinas", "elves", "skeletons", "spiders"];
+  const PARTIES = ["balloons", "monkeys", "crabs", "pirates", "ballerinas", "elves", "skeletons", "spiders", "ghosts"];
   let nextParty = "", nextSpot = "";
   let lastParty = "", celebToken = 0;
   function pickParty() { return pick(PARTIES.filter(p => p !== lastParty)); }
@@ -2887,6 +2916,18 @@
     if (has("spiders")) { const m = reduce ? 3 : 7; for (let i = 0; i < m; i++)
       spiders.push({ x: W * (.08 + .84 * (i + .5) / m) + (Math.random() - .5) * 20, drop: H * (.22 + Math.random() * .45), delay: i * (reduce ? 900 : 420) + Math.random() * 300,
         col: DREAM_COLS[i % DREAM_COLS.length], hat: DREAM_COLS[(i + 3) % DREAM_COLS.length], ph: Math.random(), s: 2.6 + Math.random() * .5 }); }
+    // ---- ghosts: party ghosts fade in, float about for a moment, fade out, then turn up somewhere else ----
+    const ghosts = [], ghostCv = document.createElement("canvas"), ghostCtx = ghostCv.getContext("2d");
+    if (has("ghosts")) { const m = reduce ? 4 : 9; for (let i = 0; i < m; i++)
+      ghosts.push({ delay: i * 550, stay: 5000, gap: 300, turn: -1, x: 0, y: 0, s: 2.2 + Math.random() * .8, ph: Math.random(), dir: i % 2 ? 1 : -1, col: DREAM_COLS[i % DREAM_COLS.length] }); }
+    const ghostSpot = g => {   // the emptiest of a few random places
+      let best = -1;
+      for (let i = 0; i < 12; i++) {
+        const x = 45 + Math.random() * (W - 90), y = 150 + Math.random() * (H - 190);
+        const d = Math.min(1e9, ...ghosts.filter(q => q !== g && q.turn >= 0).map(q => Math.hypot(q.x - x, (q.y - y) * .7)));
+        if (d > best) { best = d; g.x = x; g.y = y; }
+      }
+    };
     const t0 = performance.now(); let last = t0;
     (function step(now) {
       if (my !== celebToken) return;
@@ -2985,6 +3026,19 @@
         ctx.save(); ctx.globalAlpha = fade; ctx.translate(sp.x, y - 16 * sp.s); ctx.rotate(sway * 2); ctx.translate(0, 16 * sp.s); ctx.scale(sp.s, sp.s);
         drawFig(ctx, "spider", { ph, dance: true, eyes: "open", acc: "party", capCol: sp.hat, col: sp.col });
         ctx.restore();
+      }
+      for (const g of ghosts) {
+        alive++;
+        if (t < g.delay) continue;
+        const u = t - g.delay, turn = Math.floor(u / (g.stay + g.gap)), v = u - turn * (g.stay + g.gap);
+        if (turn !== g.turn) { ghostSpot(g); g.turn = turn; }
+        const a = sm(Math.min(v, g.stay - v) / 1900); if (a <= 0) continue;   // 5 s from nothing to nothing: slowly in, a moment there, slowly out
+        // drawn whole on its own little canvas first, so it fades as one shape
+        const px = g.s * dpr, w = Math.ceil(52 * px), h = Math.ceil(72 * px);
+        ghostCv.width = w; ghostCv.height = h; ghostCtx.setTransform(px, 0, 0, px, 26 * px, 65 * px);
+        drawFig(ghostCtx, "ghost", { ph: (u / 1300 + g.ph) % 1, dance: true, eyes: "open", acc: "party", capCol: g.col, col: g.col, air: true });
+        ctx.save(); ctx.globalAlpha = fade * a; ctx.translate(g.x + g.dir * (v / g.stay - .5) * 36, g.y - v / g.stay * 14); ctx.rotate(Math.sin(u / 700 + g.ph * 6) * .1);
+        ctx.drawImage(ghostCv, -26 * g.s, -65 * g.s, w / dpr, h / dpr); ctx.restore();
       }
       for (const b of boats) {
         if (t < b.delay) { alive++; continue; }
