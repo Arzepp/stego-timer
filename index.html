@@ -296,7 +296,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 63</div>
+    <div id="ver">version 64</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -1128,32 +1128,38 @@
   };
   let lastDream = "";
   const DREAM_SCALE = 3.4;   // twice the old 1.7 (Alex, v42): how big the dream bubble (and what's in it) is drawn
-  function dreamBubble(parent, tx, ty, trail, clearX) {   // clearX: if the screen top pushes the bubble down, move its left edge out to here
-    // grow the bubble up from its bottom so the little trail of dots still leads into it
-    const S = DREAM_SCALE, ax = -10, ay = -62;
-    const outer = el("g", { transform: `translate(${tx} ${ty}) translate(${ax} ${ay}) scale(${S}) translate(${-ax} ${-ay})` }, parent);
+  const DREAM_BOX = { cx: -10, half: 37, bottom: -58, tall: 49 };   // the cloud as drawn below, before scaling
+  // The bubble always floats clear above the whole bed (Alex, v64). top: the highest point of the bed with anyone in it;
+  // head: where the sleeper's head is, so the little dots can lead from it up to the bubble.
+  function dreamBubble(parent, top, head) {
+    const S = DREAM_SCALE, B = DREAM_BOX, bottom = top - 10, half = B.half * S;
+    let cx = 0;
+    if (pathActive()) {   // a bed near the side of the screen: slide the bubble back on
+      const room = 8 / PATH_SCALE, left = -pathDestAt.x / PATH_SCALE, right = left + viewW() / PATH_SCALE;
+      cx = Math.max(left + room + half, Math.min(right - room - half, cx));
+    } else fitBedScene(bottom - B.tall * S);
+    const outer = el("g", { transform: `translate(${cx} ${bottom}) scale(${S}) translate(${-B.cx} ${-B.bottom})` }, parent);
     const dream = el("g", { class: "dream" }, outer);
     [[-34, -80, 13], [-20, -91, 16], [0, -91, 15], [15, -80, 12], [-12, -73, 15], [5, -74, 13], [-29, -72, 11]].forEach(([x, y, r]) => el("circle", { cx: x, cy: y, r, fill: "#fff" }, dream));
     const choices = Object.keys(DREAMS).filter(k => k !== lastDream);
     lastDream = pick(choices);
     document.body.dataset.dream = lastDream;
     DREAMS[lastDream](dream);
-    trail.forEach(([x, y, r]) => el("circle", { cx: x, cy: y, r, fill: "#fff" }, parent));
-    // if the bigger bubble would poke off the side or top of the screen, slide it back on
-    const m = outer.getScreenCTM && outer.getScreenCTM();
-    if (m) {
-      const pt = (x, y) => toView(m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f);
-      const a = pt(-48, -108), b = pt(28, -58), pad = 6, k = Math.hypot(m.a, m.b) / S || 1;
-      let dx = 0, dy = 0;
-      if (Math.max(a.x, b.x) > viewW() - pad) dx = viewW() - pad - Math.max(a.x, b.x);
-      if (Math.min(a.x, b.x) + dx < pad) dx = pad - Math.min(a.x, b.x);
-      if (Math.min(a.y, b.y) < pad) dy = pad - Math.min(a.y, b.y);
-      // when it has to slide sideways, lift it above the bed too so it doesn't cover the sleeper
-      const lift = dx ? Math.min(0, -104 - (ty + ay + S * (-58 - ay))) : 0;
-      if (dy && !dx && clearX !== undefined) dx = Math.max(0, Math.min((clearX - (tx + ax + S * (-47 - ax))) * k, viewW() - pad - Math.max(a.x, b.x)));
-      if (dx || dy) outer.setAttribute("transform", `translate(${dx / k} ${dy / k + lift}) ` + outer.getAttribute("transform"));
-    }
+    const [hx, hy] = head, rise = bottom - hy;
+    [[0, 2.2], [.5, 3], [1, 4]].forEach(([t, r]) => el("circle", { cx: hx + 6 * t, cy: hy + rise * t, r, fill: "#fff" }, parent));
   }
+  // Circle track: if the bubble would go off the top of the screen, zoom the whole picture out just enough to fit it in.
+  let bedSceneTop = null;   // top of the bubble, measured from the bed's feet
+  function fitBedScene(y) {
+    bedSceneTop = y;
+    let more = 0;
+    if (y !== null) {
+      const side = $("stage").offsetWidth, room = $("stage").offsetTop - $("corner").offsetTop;   // the corner button's top already allows for the notch
+      if (side) more = Math.max(0, -(room * 416 + (96 + y + 8) * side) / (side + room));
+    }
+    $("svg").setAttribute("viewBox", `${-8 - more / 2} ${-8 - more} ${416 + more} ${416 + more}`);
+  }
+  window.addEventListener("resize", () => { if (bedSceneTop !== null) fitBedScene(bedSceneTop); });
   const SPOTS = {
     bed(g, kind, C, preview) {
       el("rect", { x: -66, y: -9, width: 5, height: 9, rx: 1.5, fill: WOOD2 }, g);
@@ -1163,7 +1169,7 @@
       el("rect", { x: -72, y: -30, width: 10, height: 30, rx: 4, fill: WOOD }, g);
       if (kind) sleeper(place(g, 0, -17, 1), kind, C, {});
       else el("ellipse", { cx: 48, cy: -20, rx: 15, ry: 6, fill: "#fff" }, place(g, 0, -17, 1));
-      if (!preview) dreamBubble(g, 0, 0, [[29, -58, 4], [36, -49, 2.5]]);
+      if (!preview) dreamBubble(g, -63, [36, -58]);
     },
     bunk(g, kind, C, preview) {
       const kinds = Object.keys(DINOS), kind2 = kinds[Math.floor(Math.random() * kinds.length)];
@@ -1180,7 +1186,7 @@
       el("rect", { x: 78, y: -50, width: 3, height: 50, rx: 1.5, fill: WOOD }, g);
       if (kind) sleeper(place(g, 0, -64, .72), kind, C, {});
       else el("ellipse", { cx: 48, cy: -20, rx: 15, ry: 6, fill: "#fff" }, place(g, 0, -64, .72));
-      if (!preview) dreamBubble(g, 118, 22, [[86, -84, 2.5], [92, -77, 3.5]]);
+      if (!preview) dreamBubble(g, -99, [40, -106]);
     },
     hammock(g, kind, C, preview) {
       [[-90, 1], [90, -1]].forEach(([x]) => {
@@ -1197,7 +1203,7 @@
       };
       if (kind) sleeper(place(g, 0, -24, .8), kind, C, { blanket: FIGS[kind] ? "#7FA7E8" : C.main, dots: false, fold: false, pillow: false, between: fabric });
       else fabric(place(g, 0, -24, .8));
-      if (!preview) dreamBubble(g, 0, 0, [[24, -56, 3], [30, -48, 2]]);
+      if (!preview) dreamBubble(g, -103, [30, -60]);
     },
     pillow(g, kind, C, preview) {   // a big squashy floor pillow with puffy corners and a button in the middle
       const P = "#C9B6F2", PD = "#A88FE0", PL = "#E6DCFB";
@@ -1212,7 +1218,7 @@
       // little tassels at the corners
       [[-70, -56, -1], [62, -56, 1], [-76, -8, -1], [68, -8, 1]].forEach(([x, y, d]) => el("path", { d: `M${x} ${y} q${d * 7} 2 ${d * 9} 8 q${-d * 5} 1 ${-d * 9} -8 Z`, fill: "#F2B544" }, g));
       if (kind) sleeper(place(g, -4, -58, .72), kind, C, { blanket: "#F29BB0", dots: false, fold: false, pillow: "#fff" });
-      if (!preview) dreamBubble(g, 118, 8, [[60, -80, 2.5], [67, -87, 3.5]]);
+      if (!preview) dreamBubble(g, -91, [36, -96]);
     },
     web(g, kind, C, preview) {   // a big spider web strung in the fork of a tree; the sleeper lies across it on a slant
       const cx = 0, cy = -66, SILK = "#EEF3FA", tilt = -30;
@@ -1237,7 +1243,7 @@
       const lie = el("g", { transform: `translate(${cx} ${cy}) rotate(${tilt})` }, g);
       if (kind) sleeper(place(lie, FIGS[kind] ? -4 : 5, 12, .8), kind, C, { blanket: "#8E6CE0", zzz: false });
       else el("ellipse", { cx: 48, cy: -20, rx: 15, ry: 6, fill: "#fff" }, place(lie, 5, 12, .8));
-      if (!preview) dreamBubble(g, 118, -60, [[63, -100, 2.2], [70, -107, 3.2]], 76);
+      if (!preview) dreamBubble(g, -131, [54, -106]);
     }
   };
   let lastSpot = "";
@@ -2519,7 +2525,7 @@
     running = false; done = false; elapsedBefore = 0; heldAt = null; stopsLeft.clear(); newFruit(); drawSigns(); renderStops(); clearTimeout(endTimer); cancelAnimationFrame(rafId);
     bathTok++;
     const hadPj = $("dino").dataset.pj;
-    svg.classList.remove("walking", "done", "asleep", "draining", "drained"); removePartyHat(); stopCelebration();
+    svg.classList.remove("walking", "done", "asleep", "draining", "drained"); removePartyHat(); stopCelebration(); fitBedScene(null);
     if (hadPj || (fig && fig.static)) setDino(settings.kind);
     if (pathActive()) { pathFlip = 1; buildPathDest(); }
     lockScreen(false); updateButtons(); draw();
