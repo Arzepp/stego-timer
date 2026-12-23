@@ -103,7 +103,7 @@
   #ver{text-align:center; font-size:.72rem; font-weight:700; opacity:.45; padding:4px 0 2px}
   .chip{padding:8px 14px; font-size:.95rem}
   .chip.on{background:#1F2A33; color:#fff}
-  .stopChip{display:inline-flex; align-items:center; gap:7px} .stopChip svg{width:24px; height:24px; flex:none}
+  .stopChip{display:inline-flex; padding:9px 20px} .stopChip svg{width:36px; height:36px; flex:none}
   .custom{color:#1F2A33; display:flex; align-items:center; gap:6px; background:rgba(255,255,255,.65); border-radius:999px; padding:4px 6px 4px 14px; font-weight:800}
   .custom input{width:3.2em; font:inherit; font-weight:800; text-align:center; border:0; border-radius:10px; padding:5px 2px; background:rgba(255,255,255,.9); color:#1F2A33}
   .custom button{padding:6px 12px; background:#1F2A33; color:#fff}
@@ -296,7 +296,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 61</div>
+    <div id="ver">version 62</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -1969,13 +1969,16 @@
         const y1 = water(xW + 30), OFF2 = st ? STOP_OFF : 31, y2 = rowY(2, xW) + OFF2, R = Math.max(12, Math.min(26, (y2 - y1) / 2));
         way.push(tunOut);
         for (let x = xe - 30; x > xW + R + 15; x -= 30) way.push([x, water(x)]);
-        way.push([xW + R, y1]); arc(xW + R, y1 + R, R, -90, -180);   // turn down, heading left
+        // at bedtime, one broad round curve that swings out to the left (Alex's blue line); by day a tighter turn
+        const bx = xW + 22, bulge = Math.min(66, bx - 36);
+        if (st) for (let a = -90; a >= -270; a -= 30) { const t = a * Math.PI / 180; way.push([bx + bulge * Math.cos(t), (y1 + y2) / 2 + (y2 - y1) / 2 * Math.sin(t)]); }
+        else { way.push([xW + R, y1]); arc(xW + R, y1 + R, R, -90, -180); }   // turn down, heading left
         if (pockets.length === 3 && !destRight) {
           const yE = rowY(3, XR) + 30, R2 = Math.min(R, 20);
-          way.push([xW, y2 - R]); arc(xW + R, y2 - R, R, 180, 90);   // then round to heading right, below the road
+          if (!st) { way.push([xW, y2 - R]); arc(xW + R, y2 - R, R, 180, 90); }   // then round to heading right, below the road
           for (let x = xW + R + 30; x < XL - R2 - 15; x += 30) way.push([x, rowY(2, x) + OFF2]);
           const y3 = rowY(2, XL - R2) + OFF2;
-          if (st) { banks.t2 = win(-1e4, XL + 14, 36); banks.flare = xW - 24; spots.push({ key: "med", row: 2, x: (xW + XL) / 2, side: 1 }); }
+          if (st) { banks.t2 = win(-1e4, XL + 14, 36); banks.flare = bx - bulge + 2; spots.push({ key: "med", row: 2, x: (xW + XL) / 2, side: 1 }); }
           way.push([XL - R2, y3]); arc(XL - R2, y3 + R2, R2, -90, 0);   // and down into the site
           E[1] = yE; from = 3;
         } else { way.push([xW, y2]); plain[2] = [xW, y2]; }
@@ -3180,8 +3183,8 @@
     const box = $("stops"); box.innerHTML = "";
     [["food", "Last chance to eat"], ["med", "Medicine"], ["teeth", "Brush teeth"]].forEach(([key, name]) => {
       const b = document.createElement("button"), on = stopIsOn(key);
-      b.className = "chip stopChip" + (on ? " on" : ""); b.setAttribute("aria-pressed", on);
-      b.innerHTML = `<svg viewBox="-14 -14 28 28" aria-hidden="true">${stopIcon(key)}</svg>${name}`;
+      b.className = "chip stopChip" + (on ? " on" : ""); b.setAttribute("aria-pressed", on); b.setAttribute("aria-label", name);   // symbols only, no words (the food one is always the apple)
+      b.innerHTML = `<svg viewBox="-14 -14 28 28" aria-hidden="true">${STOP_ICONS[key === "food" ? "apple" : key]}</svg>`;
       b.onclick = () => { settings.stops = Object.assign({}, settings.stops, { [key]: !on }); save(); stopsChanged(key); };
       box.appendChild(b);
     });
