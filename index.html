@@ -296,7 +296,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 65</div>
+    <div id="ver">version 66</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -2046,7 +2046,7 @@
   // Train colours: [main, darker trim] by day, muted at bedtime
   const TRAIN_COLS = [["#E8504A", "#C23B36"], ["#4A90D9", "#3A76B8"], ["#F6BE3C", "#D99A1E"], ["#5DB15A", "#438F42"], ["#F28C38", "#D26F20"], ["#9B7BD4", "#7C5DB8"], ["#3FB7B0", "#2B958F"]];
   const TRAIN_COLS_NIGHT = [["#8C4A52", "#6E3A44"], ["#4A5A8A", "#3B4970"], ["#8D7F55", "#6E6345"], ["#4E7558", "#3E5E47"], ["#8C5A44", "#6E4636"], ["#66568C", "#514470"], ["#3F6E70", "#30585A"]];
-  // A little steam train, side on, wheels on the rails at (0,0), facing right: an engine, then 2 to 4 cars,
+  // A little steam train, side on, wheels on the rails at (0,0), facing right: an engine, then 2 to 6 cars,
   // each a passenger carriage or a freight wagon (box van, tanker, or open wagon of coal, logs or crates), in random colours.
   function drawTrain(g, night, rnd = Math.random) {
     const P = night ? TRAIN_COLS_NIGHT : TRAIN_COLS, any = () => P[Math.floor(rnd() * P.length)];
@@ -2098,7 +2098,7 @@
     };
     const kinds = Object.keys(CARS), parts = [{ g: eng, half: 21, back: 21 }];
     // passengers and freight mixed at random (more passenger carriages than any one kind of wagon)
-    for (let k = 0, n = 2 + Math.floor(rnd() * 3); k < n; k++) {
+    for (let k = 0, n = 2 + Math.floor(rnd() * 5); k < n; k++) {
       const c = el("g", {}, g), kind = rnd() < .4 ? "passenger" : kinds[1 + Math.floor(rnd() * (kinds.length - 1))];
       base(c); CARS[kind](c, any(), Math.floor(rnd() * 3));
       const prev = parts[parts.length - 1];
@@ -2235,7 +2235,8 @@
     // a new train (a fresh random mix of cars and colours) comes in from the top left, rolls all the way across and goes off the bottom right, then the next one a few seconds later.
     // It goes at half the pace it used to (a trip of 32 s instead of 16 s on wide screens).
     // Trains come half as often as they used to: each one gets twice the old slot (its trip + 6 s), so the track stays empty for a while between trains.
-    const run = len + 180 * sc, speed = Math.max(50, run / 16) / 2, period = 2 * (Math.ceil(run / speed) + 6);
+    // The run goes on past the end of the track until the last car of the longest train (6 cars, 238 long) has gone off too.
+    const run = len + 244 * sc, speed = Math.max(50, (len + 180 * sc) / 16) / 2, period = 2 * (Math.ceil(run / speed) + 6);
     let train = null, pass = -1;
     const newTrain = () => { tg.innerHTML = ""; train = drawTrain(tg, night); };
     // plenty of smoke from the chimney: puffs are let go where the engine is, then drift up, grow and fade, so a long cloud trails behind it
