@@ -296,7 +296,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 63</div>
+    <div id="ver">version 65</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -465,6 +465,24 @@
         cE(c, -5, -6.6, 1.6, 1, "rgba(232,93,117,.55)"); cE(c, 5, -6.6, 1.6, 1, "rgba(232,93,117,.55)");
         cQ(c, "M-2 -6.2 Q0 -4.2 2 -6.2", CINK, .9);
       } },
+    ghost: { name: "Ghost", title: "Ghost Timer", k: 2.1, headX: 9, hatK: .85, hatUp: 3.5, lid: "#DCE3EC", head: [0, -25, 9], eyes: [[-3.4, -25.6, 1.8], [3.4, -25.6, 1.8]], torso: [0, -13, 10.5, 7], box: [-24, -62, 24, 5],
+      // no feet (though Alex likes that it still leaves footprints): it floats along just above the ground, bobbing up and down, with its hem rippling
+      lift: o => 3.5 + Math.sin(o.ph * TAU) * (o.dance ? 3 : 1.6),
+      body(c, o) {
+        const [h, s] = hexToHsl(o.col), OL = hsl(h, Math.min(s, 45), 74), up = this.lift(o), w = Math.sin(o.ph * TAU) * 1.2;
+        if (!o.air) cE(c, 0, up - .4, 9.5 - up * .4, 1.7, "rgba(31,42,51,.16)");   // its shadow stays on the ground (none up in the air)
+        const arm = sd => { const y = o.dance ? -25 : -14 + w * sd * .7; return `M${9 * sd} -18 Q${13 * sd} ${(y - 18) / 2} ${14.5 * sd} ${y}`; };
+        [-1, 1].forEach(sd => cQ(c, arm(sd), OL, 6.2));
+        const sheet = `M-11 -25 C-11 -40 11 -40 11 -25 L12 -3 Q${9 + w} 1.6 6 -2.4 Q${3 + w} 1.6 0 -2.4 Q${-3 + w} 1.6 -6 -2.4 Q${-9 + w} 1.6 -12 -3 Z`;
+        cQ(c, sheet, OL, 1.8); cP(c, sheet, "#fff");
+        [-1, 1].forEach(sd => cQ(c, arm(sd), "#fff", 4.4));
+      },
+      headDraw(c, o, headOnly) {
+        const [h, s] = hexToHsl(o.col);
+        if (headOnly) { cE(c, 0, -25, 11.4, 11.2, hsl(h, Math.min(s, 45), 74)); cE(c, 0, -25, 10.5, 10.3, "#fff"); }   // asleep, with just its head showing
+        cE(c, -6.6, -21.6, 1.9, 1.2, "rgba(232,93,117,.5)"); cE(c, 6.6, -21.6, 1.9, 1.2, "rgba(232,93,117,.5)");
+        cQ(c, "M-3 -21.6 Q0 -17.8 3 -21.6", CINK, 1.1);
+      } },
     skeleton: { name: "Skeleton", title: "Skeleton Timer", k: 1.8, headX: 8, head: [0, -38.5, 7.2], eyes: [[-2.7, -38.8, 2], [2.7, -38.8, 2]], socket: true, lid: "#F4F1EA",
       torso: [0, -24, 7, 8], box: [-24, -68, 24, 6],
       body(c, o) {
@@ -556,8 +574,9 @@
   function drawFig(c, kind, o, headOnly) {
     const F = FIGS[kind];
     c.save(); if (F.rock && !headOnly) c.rotate(F.rock(o));   // rocking figures tip side to side about their feet
+    if (F.lift && !headOnly) c.translate(0, -F.lift(o));   // floating figures hover above the ground
     if (!headOnly) { F.body(c, o); if (o.acc === "towel") bodyTowel(c, F, o); }
-    F.headDraw(c, o); figEyes(c, F, o); figAcc(c, F, o);
+    F.headDraw(c, o, headOnly); figEyes(c, F, o); figAcc(c, F, o);
     c.restore();
   }
   function renderFig(kind, opts = {}, headOnly = false) {
@@ -1078,6 +1097,16 @@
       const r = renderFig("spider", { ph: .75, dance: true, col: cs[1], acc: "party", capCol: cs[2] });
       figImage(d, r, 8, -70, 1.05 / r.k);
     },
+    ghosts(d) {
+      // two little ghosts floating in a patch of night sky, so they show up against the white bubble
+      const cs = DREAM_COLS.slice().sort(() => Math.random() - .5);
+      el("ellipse", { cx: -9, cy: -84, rx: 32, ry: 16, fill: "#3B4A86" }, d);
+      [[-9, -95, 2.4], [-33, -87, 1.8], [15, -88, 2], [-9, -74, 1.7]].forEach(([x, y, r]) => el("path", { d: starPath(x, y, r, r * .45), fill: "#FFD65A" }, d));
+      [[-20, 0, .25], [3, 1, .75]].forEach(([x, i, ph]) => {
+        const r = renderFig("ghost", { ph, dance: true, air: true, col: cs[i], acc: "party", capCol: cs[i] });
+        figImage(el("g", { class: "floaty", style: `animation-delay:${-i * .9}s` }, el("g", { transform: `translate(${x} -84)` }, d)), r, 0, 0, .62 / r.k, [0, -23]);
+      });
+    },
     crabs(d) {
       el("ellipse", { cx: -10, cy: -70, rx: 28, ry: 4, fill: "#F2DDB0" }, d);
       el("path", { d: "M-34 -92 Q-29 -95 -24 -92 Q-19 -89 -14 -92", stroke: "#3FA7D6", "stroke-width": 1.6, fill: "none", "stroke-linecap": "round", opacity: .7 }, d);
@@ -1099,32 +1128,38 @@
   };
   let lastDream = "";
   const DREAM_SCALE = 3.4;   // twice the old 1.7 (Alex, v42): how big the dream bubble (and what's in it) is drawn
-  function dreamBubble(parent, tx, ty, trail, clearX) {   // clearX: if the screen top pushes the bubble down, move its left edge out to here
-    // grow the bubble up from its bottom so the little trail of dots still leads into it
-    const S = DREAM_SCALE, ax = -10, ay = -62;
-    const outer = el("g", { transform: `translate(${tx} ${ty}) translate(${ax} ${ay}) scale(${S}) translate(${-ax} ${-ay})` }, parent);
+  const DREAM_BOX = { cx: -10, half: 37, bottom: -58, tall: 49 };   // the cloud as drawn below, before scaling
+  // The bubble always floats clear above the whole bed (Alex, v64). top: the highest point of the bed with anyone in it;
+  // head: where the sleeper's head is, so the little dots can lead from it up to the bubble.
+  function dreamBubble(parent, top, head) {
+    const S = DREAM_SCALE, B = DREAM_BOX, bottom = top - 10, half = B.half * S;
+    let cx = 0;
+    if (pathActive()) {   // a bed near the side of the screen: slide the bubble back on
+      const room = 8 / PATH_SCALE, left = -pathDestAt.x / PATH_SCALE, right = left + viewW() / PATH_SCALE;
+      cx = Math.max(left + room + half, Math.min(right - room - half, cx));
+    } else fitBedScene(bottom - B.tall * S);
+    const outer = el("g", { transform: `translate(${cx} ${bottom}) scale(${S}) translate(${-B.cx} ${-B.bottom})` }, parent);
     const dream = el("g", { class: "dream" }, outer);
     [[-34, -80, 13], [-20, -91, 16], [0, -91, 15], [15, -80, 12], [-12, -73, 15], [5, -74, 13], [-29, -72, 11]].forEach(([x, y, r]) => el("circle", { cx: x, cy: y, r, fill: "#fff" }, dream));
     const choices = Object.keys(DREAMS).filter(k => k !== lastDream);
     lastDream = pick(choices);
     document.body.dataset.dream = lastDream;
     DREAMS[lastDream](dream);
-    trail.forEach(([x, y, r]) => el("circle", { cx: x, cy: y, r, fill: "#fff" }, parent));
-    // if the bigger bubble would poke off the side or top of the screen, slide it back on
-    const m = outer.getScreenCTM && outer.getScreenCTM();
-    if (m) {
-      const pt = (x, y) => toView(m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f);
-      const a = pt(-48, -108), b = pt(28, -58), pad = 6, k = Math.hypot(m.a, m.b) / S || 1;
-      let dx = 0, dy = 0;
-      if (Math.max(a.x, b.x) > viewW() - pad) dx = viewW() - pad - Math.max(a.x, b.x);
-      if (Math.min(a.x, b.x) + dx < pad) dx = pad - Math.min(a.x, b.x);
-      if (Math.min(a.y, b.y) < pad) dy = pad - Math.min(a.y, b.y);
-      // when it has to slide sideways, lift it above the bed too so it doesn't cover the sleeper
-      const lift = dx ? Math.min(0, -104 - (ty + ay + S * (-58 - ay))) : 0;
-      if (dy && !dx && clearX !== undefined) dx = Math.max(0, Math.min((clearX - (tx + ax + S * (-47 - ax))) * k, viewW() - pad - Math.max(a.x, b.x)));
-      if (dx || dy) outer.setAttribute("transform", `translate(${dx / k} ${dy / k + lift}) ` + outer.getAttribute("transform"));
-    }
+    const [hx, hy] = head, rise = bottom - hy;
+    [[0, 2.2], [.5, 3], [1, 4]].forEach(([t, r]) => el("circle", { cx: hx + 6 * t, cy: hy + rise * t, r, fill: "#fff" }, parent));
   }
+  // Circle track: if the bubble would go off the top of the screen, zoom the whole picture out just enough to fit it in.
+  let bedSceneTop = null;   // top of the bubble, measured from the bed's feet
+  function fitBedScene(y) {
+    bedSceneTop = y;
+    let more = 0;
+    if (y !== null) {
+      const side = $("stage").offsetWidth, room = $("stage").offsetTop - $("corner").offsetTop;   // the corner button's top already allows for the notch
+      if (side) more = Math.max(0, -(room * 416 + (96 + y + 8) * side) / (side + room));
+    }
+    $("svg").setAttribute("viewBox", `${-8 - more / 2} ${-8 - more} ${416 + more} ${416 + more}`);
+  }
+  window.addEventListener("resize", () => { if (bedSceneTop !== null) fitBedScene(bedSceneTop); });
   const SPOTS = {
     bed(g, kind, C, preview) {
       el("rect", { x: -66, y: -9, width: 5, height: 9, rx: 1.5, fill: WOOD2 }, g);
@@ -1134,7 +1169,7 @@
       el("rect", { x: -72, y: -30, width: 10, height: 30, rx: 4, fill: WOOD }, g);
       if (kind) sleeper(place(g, 0, -17, 1), kind, C, {});
       else el("ellipse", { cx: 48, cy: -20, rx: 15, ry: 6, fill: "#fff" }, place(g, 0, -17, 1));
-      if (!preview) dreamBubble(g, 0, 0, [[29, -58, 4], [36, -49, 2.5]]);
+      if (!preview) dreamBubble(g, -63, [36, -58]);
     },
     bunk(g, kind, C, preview) {
       const kinds = Object.keys(DINOS), kind2 = kinds[Math.floor(Math.random() * kinds.length)];
@@ -1151,7 +1186,7 @@
       el("rect", { x: 78, y: -50, width: 3, height: 50, rx: 1.5, fill: WOOD }, g);
       if (kind) sleeper(place(g, 0, -64, .72), kind, C, {});
       else el("ellipse", { cx: 48, cy: -20, rx: 15, ry: 6, fill: "#fff" }, place(g, 0, -64, .72));
-      if (!preview) dreamBubble(g, 118, 22, [[86, -84, 2.5], [92, -77, 3.5]]);
+      if (!preview) dreamBubble(g, -99, [40, -106]);
     },
     hammock(g, kind, C, preview) {
       [[-90, 1], [90, -1]].forEach(([x]) => {
@@ -1168,7 +1203,7 @@
       };
       if (kind) sleeper(place(g, 0, -24, .8), kind, C, { blanket: FIGS[kind] ? "#7FA7E8" : C.main, dots: false, fold: false, pillow: false, between: fabric });
       else fabric(place(g, 0, -24, .8));
-      if (!preview) dreamBubble(g, 0, 0, [[24, -56, 3], [30, -48, 2]]);
+      if (!preview) dreamBubble(g, -103, [30, -60]);
     },
     pillow(g, kind, C, preview) {   // a big squashy floor pillow with puffy corners and a button in the middle
       const P = "#C9B6F2", PD = "#A88FE0", PL = "#E6DCFB";
@@ -1183,7 +1218,7 @@
       // little tassels at the corners
       [[-70, -56, -1], [62, -56, 1], [-76, -8, -1], [68, -8, 1]].forEach(([x, y, d]) => el("path", { d: `M${x} ${y} q${d * 7} 2 ${d * 9} 8 q${-d * 5} 1 ${-d * 9} -8 Z`, fill: "#F2B544" }, g));
       if (kind) sleeper(place(g, -4, -58, .72), kind, C, { blanket: "#F29BB0", dots: false, fold: false, pillow: "#fff" });
-      if (!preview) dreamBubble(g, 118, 8, [[60, -80, 2.5], [67, -87, 3.5]]);
+      if (!preview) dreamBubble(g, -91, [36, -96]);
     },
     web(g, kind, C, preview) {   // a big spider web strung in the fork of a tree; the sleeper lies across it on a slant
       const cx = 0, cy = -66, SILK = "#EEF3FA", tilt = -30;
@@ -1208,7 +1243,7 @@
       const lie = el("g", { transform: `translate(${cx} ${cy}) rotate(${tilt})` }, g);
       if (kind) sleeper(place(lie, FIGS[kind] ? -4 : 5, 12, .8), kind, C, { blanket: "#8E6CE0", zzz: false });
       else el("ellipse", { cx: 48, cy: -20, rx: 15, ry: 6, fill: "#fff" }, place(lie, 5, 12, .8));
-      if (!preview) dreamBubble(g, 118, -60, [[63, -100, 2.2], [70, -107, 3.2]], 76);
+      if (!preview) dreamBubble(g, -131, [54, -106]);
     }
   };
   let lastSpot = "";
@@ -1276,7 +1311,7 @@
   const pathActive = () => settings.track === "path" && !settings.bath;
   const PATH_SCALE = .55;
   let pathEl = null, pathLen = 0, pathFood = [], pathSteps = [], stepsShown = 0, pathFlip = 1, pathDestAt = null, pathStops = [], heldAt = null, trainClock = 0;
-  const PARTY_FIG = { monkeys: "monkey", crabs: "crab", pirates: "pirate", ballerinas: "ballerina", elves: "elf", skeletons: "skeleton", spiders: "spider" };
+  const PARTY_FIG = { monkeys: "monkey", crabs: "crab", pirates: "pirate", ballerinas: "ballerina", elves: "elf", skeletons: "skeleton", spiders: "spider", ghosts: "ghost" };
   function buildPath() {
     const ps = $("pathSvg"), W = viewW(), H = viewH();
     ps.setAttribute("viewBox", `0 0 ${W} ${H}`);
@@ -1284,10 +1319,11 @@
     const top = 136, bottom = H - 170, passes = bottom - top > 430 ? 4 : 3, gap = (bottom - top) / (passes - 1);
     // Each pass is a broad, gentle curve; ends taper flat so they join the rounded turns smoothly.
     // Turns are as close to a round half-circle as the screen width allows, so there are no tight hairpins.
-    // the train stops stand between the road and the track, so so at bedtime the road makes room for them, the same way whichever stops are switched on:
+    // the train stops stand between the road and the track, so so the road makes room for them, day and night, whichever stops are switched on:
     // it starts higher up for the food stop, and the last two rows move apart for the medicine and teeth stops
-    const st = settings.bedtime, ys = Array.from({ length: passes }, (_, i) => top + gap * i), rise = st ? 30 : 0;
-    if (st) { if (passes === 4) { ys[1] -= 4; ys[2] -= 10; } ys[passes - 1] += 14; }
+    const ys = Array.from({ length: passes }, (_, i) => top + gap * i), rise = 30;
+    if (passes === 4) { ys[1] -= 4; ys[2] -= 10; }
+    ys[passes - 1] += 14;
     const xl = 34, xr = W - 34, rx = Math.min(gap / 2, 30 + W * .11), amp = Math.min(gap * .11, 20);
     const rows = [], pockets = [];
     const wave = (x0, x1, y0, flip, up = 0) => {
@@ -1319,7 +1355,7 @@
     stroke(night ? "rgba(255,243,214,.35)" : "rgba(255,255,255,.95)", 3, { "stroke-dasharray": "2 14" });
     pathEl = stroke("none", 1); pathLen = pathEl.getTotalLength();
     buildPathSteps(night);
-    const rail = railLine(W, H, top, ys[passes - 1], rows, pockets, passes % 2 === 1, st);
+    const rail = railLine(W, H, top, ys[passes - 1], rows, pockets, passes % 2 === 1);
     buildPathDeco(W, H, top, bottom, night, rows, pockets, rail);
     buildPathFood(); buildPathDest();
   }
@@ -1756,7 +1792,7 @@
         return;
       }
       // the big cactus and its owl are tall, so they need the ground behind them clear of the track and stops too
-      const tallOk = c => water || !night || [16, 32, 48].every(u => [-12, 12].every(o => !nearRail(c.x + o, c.y - u, 16))), big = take(18, 0, tallOk);
+      const tallOk = c => water || [16, 32, 48].every(u => [-12, 12].every(o => !nearRail(c.x + o, c.y - u, 16))), big = take(18, 0, tallOk);
       if (big) spots.push({ water, x: big.x, y: big.y });
       if (big && !water) used.push({ x: big.x, y: big.y - 25 }, { x: big.x, y: big.y - 50 });   // keep the cactus (and owl) clear
       const nw = Math.max(2, Math.round(bb.width / 140)), n = water ? nw + 2 : Math.max(18, Math.round(bb.width / 28));   // water: seaweed and waves, plus two extra waves
@@ -1867,7 +1903,7 @@
   // loops round the left end of the mesa top, comes back right, and goes down the cliff near the middle; from there it
   // crosses each space lower down (a clear strip of the building site) and the road between them, and leaves off the bottom right.
   const STOP_OFF = 68;   // from the middle of the road to the middle of the track beside a stop: room for a platform and its sign
-  function railLine(W, H, top, bottom, rows, pockets, destRight, st) {
+  function railLine(W, H, top, bottom, rows, pockets, destRight) {
     // banks: how much further the lake shore or site fence stands back from the road, to leave room for the stops ("t0" = top bank of space 0)
     const banks = {}, spots = [], win = (a, b, k) => x => sm((x - a) / k) * sm((b - x) / k);
     // it leaves below the last row; when the finish is at the bottom right, it leaves through the side of the lowest cliff instead, clear of the finish and the Start button
@@ -1895,11 +1931,11 @@
         for (let i = 1; i <= 8; i++) { const t = i / 8, u = 1 - t, b = 3 * u * u * t, c = 3 * u * t * t, e = t * t * t; way.push([x0 + dx * (b * k0 + c * (1 - k1) + e), y0 + dy * (c + e)]); }
       };
       const uBend = (x, y0, y, out) => { for (let a = -90; a <= 90; a += 22.5) { const t = a * Math.PI / 180; way.push([x + out * Math.cos(t), (y0 + y) / 2 + (y - y0) / 2 * Math.sin(t)]); } };
-      const OFF = 28, OFF0 = st ? STOP_OFF : OFF;   // from the middle of the road to the middle of the track, on the lake side
+      const OFF = 28, OFF0 = STOP_OFF;   // from the middle of the road to the middle of the track: right beside the road, and beside the food stop
       const mesa = pockets[1], cLeft = mesa.xa + 50;   // the leftmost the loop reaches, clear of the rounded end of the mesa
       const X1 = Math.min(W - 110, Math.max(cLeft + 150, W * .55));   // where it leaves the lake side and crosses the road onto the mesa
       const TOP = (a, b) => rowSpan(1, a, b, Math.max) + 34 + 16, BOT = (a, b) => rowSpan(2, a, b, Math.min) - 52;
-      const low3 = st && pockets.length === 2;   // short screens: the medicine and teeth stops are on the two straights over the mesa
+      const low3 = pockets.length === 2;   // short screens: the medicine and teeth stops are on the two straights over the mesa
       const yT0 = TOP(cLeft, X1 - 60) + (low3 ? 16 : 0), room = BOT(cLeft, X1) - (low3 ? 14 : 0) - yT0, r = Math.max(12, Math.min(30, (room - 16) / 2)), cx = cLeft + r;
       const yT = yT0, yL = yT + 2 * r;
       const X2 = Math.min(W - 60, Math.max(plain[2][0], cx + 75));   // where it goes down the cliff: about where the plain line crossed the mesa, with room for the loop
@@ -1909,13 +1945,12 @@
       banks.b0 = x => .32 * win(X1 - 80, X1 + 110, 60)(x);
       way.push([-40, r0.y + OFF0], [r0.x - 30, r0.y + OFF0]);
       for (let L = 0; L <= pathLen; L += 14) {
-        const p = pathEl.getPointAtLength(L), q = pathEl.getPointAtLength(Math.min(pathLen, L + 1)), m = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+        const p = pathEl.getPointAtLength(L);
         if (p.x >= XB - 30) break;
-        if (st) { way.push([p.x, p.y + OFF0]); continue; }
-        way.push([p.x - (q.y - p.y) / m * OFF, p.y + (q.x - p.x) / m * OFF]);   // the right-hand side of the road is the lake side
+        way.push([p.x, p.y + OFF0]);
       }
       // down across the lake on a bridge in one long S
-      if (st) { banks.t0 = win(-1e4, XB + 50, 60); spots.push({ key: "food", row: 0, x: (r0.x + XB - 14) / 2 + (W > 600 ? 0 : 8), side: 1 }); }
+      banks.t0 = win(-1e4, XB + 50, 60); spots.push({ key: "food", row: 0, x: (r0.x + XB - 14) / 2 + (W > 600 ? 0 : 8), side: 1 });
       sBend([X1 - 4, yS]);
       // a round bend down across the road onto the mesa top, ending up heading left
       // (where it goes into the tunnel, it lands right at the back edge of the mesa top, just below the road)
@@ -1941,30 +1976,26 @@
         const xW = Math.min(xe - 90, Math.max(cLeft - 40, xe - 150));
         // then left over the blue ground below the cliff, round and down over the road in one broad curve (Alex's blue line), right along the blue below it,
         // and down through the site in a long S
-        const XD = Math.max(X2, xe + 110), XL = XD - (st ? 87 : 75), XR = XD + 45;
-        const y1 = water(xW + 30), OFF2 = st ? STOP_OFF : 31, y2 = rowY(2, xW) + OFF2;
+        const XD = Math.max(X2, xe + 110), XL = XD - 87, XR = XD + 45;
+        const y1 = water(xW + 30), OFF2 = STOP_OFF, y2 = rowY(2, xW) + OFF2;
         way.push(tunOut);
-        const bx = xW + 22, bulge = Math.min(66, (y2 - y1) * (st ? .72 : .56), bx - 36);
+        const bx = xW + 22, bulge = Math.min(66, (y2 - y1) * .72, bx - 36);
         for (let x = xe - 30; x > bx + 18; x -= 30) way.push([x, water(x)]);
         uBend(bx, y1, y2, -bulge);
         if (pockets.length === 3 && !destRight) {
-          const medX = (xW + XL) / 2, yE = rowY(3, XR) + 30, x2 = st ? medX + 38 : XL - 28;
+          const medX = (xW + XL) / 2, yE = rowY(3, XR) + 30, x2 = medX + 38;
           for (let x = bx + 20; x < x2 - 12; x += 24) way.push([x, rowY(2, x) + OFF2]);
           way.push([x2, rowY(2, x2) + OFF2]);
-          if (st) { banks.t2 = win(-1e4, XL + 14, 36); banks.flare = bx - bulge + 2; spots.push({ key: "med", row: 2, x: medX, side: 1 }); }
+          banks.t2 = win(-1e4, XL + 14, 36); banks.flare = bx - bulge + 2; spots.push({ key: "med", row: 2, x: medX, side: 1 });
           const wide = W - XL > 330, along = x => { for (x += 40; x < W - 20; x += 40) way.push([x, rowY(3, x) + 38]); E[0] = W + 40; E[1] = rowY(3, W) + 40; };   // wide screens: on along below the last road
-          if (st) {   // down in an S to run along beside the teeth stop, above the last road, then down over the road and away
-            const yt = x => rowY(3, x) - STOP_OFF, fall = yt(XL + 50) - way[way.length - 1][1], more = Math.max(0, Math.min(fall * 1.1 - 70, W - 480));
-            const Xc = Math.min(XL + 136, W - 92) + more, tx = (XL + 38 + more + Xc) / 2, x3 = tx - 38, x4 = tx + 40;
-            sBend([x3, yt(x3)]);
-            for (let x = x3 + 24; x < x4 - 12; x += 24) way.push([x, yt(x)]);
-            way.push([x4, yt(x4)]);
-            if (wide) { sBend([x4 + 160, rowY(3, x4 + 160) + 38]); along(x4 + 160); } else { sBend([W + 40, yE + 92], .5, 1); E = null; }
-            banks.b2 = win(XL - 10 + more, 1e4, 38); spots.push({ key: "teeth", row: 3, x: tx, side: -1 });
-          } else {   // one long sweeping S down through the site, over the last road and away
-            const fall = rowY(3, XL + 200) + 38 - way[way.length - 1][1];
-            if (wide) { const x3 = Math.min(W - 60, x2 + fall * 1.25); sBend([x3, rowY(3, x3) + 38]); along(x3); } else { sBend([W + 40, yE + 88], .4, .85); E = null; }
-          }
+          // down in an S to run along beside the teeth stop, above the last road, then down over the road and away
+          const yt = x => rowY(3, x) - STOP_OFF, fall = yt(XL + 50) - way[way.length - 1][1], more = Math.max(0, Math.min(fall * 1.1 - 70, W - 480));
+          const Xc = Math.min(XL + 136, W - 92) + more, tx = (XL + 38 + more + Xc) / 2, x3 = tx - 38, x4 = tx + 40;
+          sBend([x3, yt(x3)]);
+          for (let x = x3 + 24; x < x4 - 12; x += 24) way.push([x, yt(x)]);
+          way.push([x4, yt(x4)]);
+          if (wide) { sBend([x4 + 160, rowY(3, x4 + 160) + 38]); along(x4 + 160); } else { sBend([W + 40, yE + 92], .5, 1); E = null; }
+          banks.b2 = win(XL - 10 + more, 1e4, 38); spots.push({ key: "teeth", row: 3, x: tx, side: -1 });
           from = 3;
         } else { way.push([xW, y2]); plain[2] = [xW, y2]; }
       }
@@ -2097,15 +2128,17 @@
     const half = 36, ps = rail.pts.filter(p => Math.abs(p.d - s.d) <= half), g = el("g", {}, parent);
     const o = 18 * (rail.pts[Math.round(s.d / 2)].tx > 0 ? -s.side : s.side);   // towards the road
     const line = k => "M" + ps.map(p => `${(p.x - p.ty * o * k).toFixed(1)} ${(p.y + p.tx * o * k).toFixed(1)}`).join(" L"), slab = (k, col, w, extra = {}) => el("path", Object.assign({ d: line(k), stroke: col, "stroke-width": w, fill: "none", "stroke-linecap": "round" }, extra), g);
-    slab(1, "#3B3550", 13, { transform: "translate(0 3)" }); slab(1, "#8C84A0", 13);
-    slab(.74, "#E8C56A", 1.8, { "stroke-dasharray": "5 3" });   // yellow safety line along the track side
+    const night = settings.bedtime;
+    slab(1, night ? "#3B3550" : "#8F8272", 13, { transform: "translate(0 3)" }); slab(1, night ? "#8C84A0" : "#C9BDAE", 13);
+    slab(.74, night ? "#E8C56A" : "#F2B632", 1.8, { "stroke-dasharray": "5 3" });   // yellow safety line along the track side
     const e = ps.reduce((b, p) => p.x < b.x ? p : b), x = e.x - e.ty * o + 3, y = e.y + e.tx * o + (s.side > 0 ? 1 : 5);
     s.sign = el("g", { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(.8)` }, g);
   }
-  // the platforms are always there; a stop only has its sign when it is switched on
+  // the platforms are always there; a stop only has its sign at bedtime, when it is switched on
   const stopIsOn = key => !!(settings.stops && settings.stops[key]);
+  const stopShown = key => settings.bedtime && stopIsOn(key);   // the daytime path has the same stations, but they are never used
   function drawSigns() {
-    pathStops.forEach(s => { s.sign.innerHTML = ""; if (stopIsOn(s.key)) drawSign(s.sign, s.key); });
+    pathStops.forEach(s => { s.sign.innerHTML = ""; if (stopShown(s.key)) drawSign(s.sign, s.key); });
   }
   function newFruit() { stopFruit = pick(FRUITS.filter(f => f !== stopFruit)); }
   function drawSign(sg, key) {
@@ -2491,7 +2524,7 @@
     running = false; done = false; elapsedBefore = 0; heldAt = null; stopsLeft.clear(); newFruit(); drawSigns(); renderStops(); clearTimeout(endTimer); cancelAnimationFrame(rafId);
     bathTok++;
     const hadPj = $("dino").dataset.pj;
-    svg.classList.remove("walking", "done", "asleep", "draining", "drained"); removePartyHat(); stopCelebration();
+    svg.classList.remove("walking", "done", "asleep", "draining", "drained"); removePartyHat(); stopCelebration(); fitBedScene(null);
     if (hadPj || (fig && fig.static)) setDino(settings.kind);
     if (pathActive()) { pathFlip = 1; buildPathDest(); }
     lockScreen(false); updateButtons(); draw();
@@ -2533,7 +2566,7 @@
   }
   function bathEnding() { runBathEnding(pick(BATH_ENDINGS.filter(b => b !== lastBath))); }
   window.__bath = runBathEnding;
-  const PARTIES = ["balloons", "monkeys", "crabs", "pirates", "ballerinas", "elves", "skeletons", "spiders"];
+  const PARTIES = ["balloons", "monkeys", "crabs", "pirates", "ballerinas", "elves", "skeletons", "spiders", "ghosts"];
   let nextParty = "", nextSpot = "";
   let lastParty = "", celebToken = 0;
   function pickParty() { return pick(PARTIES.filter(p => p !== lastParty)); }
@@ -2888,6 +2921,18 @@
     if (has("spiders")) { const m = reduce ? 3 : 7; for (let i = 0; i < m; i++)
       spiders.push({ x: W * (.08 + .84 * (i + .5) / m) + (Math.random() - .5) * 20, drop: H * (.22 + Math.random() * .45), delay: i * (reduce ? 900 : 420) + Math.random() * 300,
         col: DREAM_COLS[i % DREAM_COLS.length], hat: DREAM_COLS[(i + 3) % DREAM_COLS.length], ph: Math.random(), s: 2.6 + Math.random() * .5 }); }
+    // ---- ghosts: party ghosts fade in, float about for a moment, fade out, then turn up somewhere else ----
+    const ghosts = [], ghostCv = document.createElement("canvas"), ghostCtx = ghostCv.getContext("2d");
+    if (has("ghosts")) { const m = reduce ? 4 : 9; for (let i = 0; i < m; i++)
+      ghosts.push({ delay: i * 550, stay: 5000, gap: 300, turn: -1, x: 0, y: 0, s: 2.2 + Math.random() * .8, ph: Math.random(), dir: i % 2 ? 1 : -1, col: DREAM_COLS[i % DREAM_COLS.length] }); }
+    const ghostSpot = g => {   // the emptiest of a few random places
+      let best = -1;
+      for (let i = 0; i < 12; i++) {
+        const x = 45 + Math.random() * (W - 90), y = 150 + Math.random() * (H - 190);
+        const d = Math.min(1e9, ...ghosts.filter(q => q !== g && q.turn >= 0).map(q => Math.hypot(q.x - x, (q.y - y) * .7)));
+        if (d > best) { best = d; g.x = x; g.y = y; }
+      }
+    };
     const t0 = performance.now(); let last = t0;
     (function step(now) {
       if (my !== celebToken) return;
@@ -2986,6 +3031,19 @@
         ctx.save(); ctx.globalAlpha = fade; ctx.translate(sp.x, y - 16 * sp.s); ctx.rotate(sway * 2); ctx.translate(0, 16 * sp.s); ctx.scale(sp.s, sp.s);
         drawFig(ctx, "spider", { ph, dance: true, eyes: "open", acc: "party", capCol: sp.hat, col: sp.col });
         ctx.restore();
+      }
+      for (const g of ghosts) {
+        alive++;
+        if (t < g.delay) continue;
+        const u = t - g.delay, turn = Math.floor(u / (g.stay + g.gap)), v = u - turn * (g.stay + g.gap);
+        if (turn !== g.turn) { ghostSpot(g); g.turn = turn; }
+        const a = sm(Math.min(v, g.stay - v) / 1900); if (a <= 0) continue;   // 5 s from nothing to nothing: slowly in, a moment there, slowly out
+        // drawn whole on its own little canvas first, so it fades as one shape
+        const px = g.s * dpr, w = Math.ceil(52 * px), h = Math.ceil(72 * px);
+        ghostCv.width = w; ghostCv.height = h; ghostCtx.setTransform(px, 0, 0, px, 26 * px, 65 * px);
+        drawFig(ghostCtx, "ghost", { ph: (u / 1300 + g.ph) % 1, dance: true, eyes: "open", acc: "party", capCol: g.col, col: g.col, air: true });
+        ctx.save(); ctx.globalAlpha = fade * a; ctx.translate(g.x + g.dir * (v / g.stay - .5) * 36, g.y - v / g.stay * 14); ctx.rotate(Math.sin(u / 700 + g.ph * 6) * .1);
+        ctx.drawImage(ghostCv, -26 * g.s, -65 * g.s, w / dpr, h / dpr); ctx.restore();
       }
       for (const b of boats) {
         if (t < b.delay) { alive++; continue; }
