@@ -296,7 +296,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 67</div>
+    <div id="ver">version 68</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -354,7 +354,7 @@
     monkey: { name: "Monkey", title: "Monkey Timer", k: 1.75, headX: 12, hatK: .75, hatUp: 3.5, head: [0, -38, 10], eyes: [[-3.2, -40.5, 1.7], [3.2, -40.5, 1.7]], lid: "#E8C39E",
       torso: [0, -22, 9, 10], box: [-28, -70, 28, 6],
       body(c, o) {
-        const B = "#8B5A3C", a = Math.sin(o.ph * TAU), up = o.dance ? -16 : 0;
+        const B = o.col, a = Math.sin(o.ph * TAU), up = o.dance ? -16 : 0;
         cQ(c, "M-7 -18 C-21 -20 -24 -35 -14 -38", B, 3);
         cL(c, [-4, -15, -5 + a * 3, -2], B, 5); cL(c, [4, -15, 5 - a * 3, -2], B, 5);
         cE(c, -6 + a * 3, -1.4, 3.8, 2, B); cE(c, 6 - a * 3, -1.4, 3.8, 2, B);
@@ -362,8 +362,8 @@
         cL(c, [-7, -27, -12, -16 + a * 3 + up], B, 4.5); cL(c, [7, -27, 12, -16 - a * 3 + up], B, 4.5);
         cE(c, -12, -16 + a * 3 + up, 2.6, 2.6, B); cE(c, 12, -16 - a * 3 + up, 2.6, 2.6, B);
       },
-      headDraw(c) {
-        const B = "#8B5A3C", T = "#E8C39E";
+      headDraw(c, o) {
+        const B = o.col, T = "#E8C39E";
         [-10, 10].forEach(x => { cE(c, x, -39, 4.5, 4.5, B); cE(c, x, -39, 2.3, 2.3, T); });
         cE(c, 0, -38, 10, 9.5, B); cE(c, 0, -35, 7.5, 6.5, T); cE(c, -3.5, -41, 3.6, 3.4, T); cE(c, 3.5, -41, 3.6, 3.4, T);
         cE(c, -1.3, -36, .7, .6, CINK); cE(c, 1.3, -36, .7, .6, CINK); cQ(c, "M-3 -33.5 Q0 -30.5 3 -33.5", CINK, 1.3);
@@ -486,7 +486,7 @@
     skeleton: { name: "Skeleton", title: "Skeleton Timer", k: 1.8, headX: 8, head: [0, -38.5, 7.2], eyes: [[-2.7, -38.8, 2], [2.7, -38.8, 2]], socket: true, lid: "#F4F1EA",
       torso: [0, -24, 7, 8], box: [-24, -68, 24, 6],
       body(c, o) {
-        const BN = "#F4F1EA", OL = "#A9B4BD", a = Math.sin(o.ph * TAU);
+        const BN = "#F4F1EA", OL = o.col, a = Math.sin(o.ph * TAU);
         const bone = (pts, w = 2.4) => { cL(c, pts, OL, w + 1.4); cL(c, pts, BN, w); };
         const joint = (x, y, r = 1.6) => { cE(c, x, y, r + .7, r + .7, OL); cE(c, x, y, r, r, BN); };
         bone([-3, -15, -3.5 + a * 3, -7.5, -3 + a * 3.5, -1.6]); bone([3, -15, 3.5 - a * 3, -7.5, 3 - a * 3.5, -1.6]);
@@ -498,8 +498,8 @@
         bone([-5, -29, -9, o.dance ? -33 : -24, -11, ly]); bone([5, -29, 9, o.dance ? -33 : -24, 11, ry]);
         joint(-11, ly, 1.5); joint(11, ry, 1.5);
       },
-      headDraw(c) {
-        const BN = "#F4F1EA", OL = "#A9B4BD";
+      headDraw(c, o) {
+        const BN = "#F4F1EA", OL = o.col;
         cE(c, 0, -32.8, 4.9, 2.9, OL); cE(c, 0, -32.8, 4.3, 2.3, BN);
         cE(c, 0, -38.8, 7.8, 7.4, OL); cE(c, 0, -38.8, 7.2, 6.8, BN);
         cL(c, [-2.6, -33.4, 2.6, -33.4], OL, .7); [-1.3, 0, 1.3].forEach(x => cL(c, [x, -34.4, x, -32.4], OL, .6));
@@ -1015,8 +1015,8 @@
   /* ---------- dream bubble contents ---------- */
   const DREAM_COLS = ["#E85D75", "#3FA7D6", "#F6C445", "#8E6CE0", "#F28C38", "#5DBB63"];
   const pick = a => a[Math.floor(Math.random() * a.length)];
-  function svgMonkey(parent, hat, pom) {
-    const B = "#8B5A3C", T = "#E8C39E", g = el("g", {}, parent);
+  function svgMonkey(parent, col, hat, pom) {
+    const B = col, T = "#E8C39E", g = el("g", {}, parent);
     const line = (d, w) => el("path", { d, stroke: B, "stroke-width": w, fill: "none", "stroke-linecap": "round" }, g);
     line("M-3 0 L-9 16 M3 0 L9 16", 5); line("M7 33 C20 40 25 25 16 23", 3); line("M-5 35 L-7 45 M5 35 L7 45", 5);
     [[-3, 0], [3, 0], [-7, 46], [7, 46]].forEach(([x, y]) => el("circle", { cx: x, cy: y, r: 3.2, fill: B }, g));
@@ -1119,7 +1119,7 @@
       el("path", { d: "M0 0 L0 6", stroke: "#3E9B4F", "stroke-width": 2.2, "stroke-linecap": "round" }, sw);
       el("ellipse", { cx: 2.5, cy: 3, rx: 3, ry: 1.4, fill: "#5DBB63", transform: "rotate(30 2.5 3)" }, sw);
       const m = el("g", { transform: "translate(0 6) scale(.62)" }, sw);
-      svgMonkey(m, pick(DREAM_COLS.slice(0, 4)), "#F6C445");
+      svgMonkey(m, settings.dino, pick(DREAM_COLS.slice(0, 4).filter(c => c.toLowerCase() !== settings.dino.toLowerCase())), "#F6C445");
     },
     balloon(d) {
       const f = el("g", { class: "floaty" }, el("g", { transform: "translate(-10 -90)" }, d));
@@ -2679,10 +2679,11 @@
     const monkeys = [];
     if (has("monkeys")) [[.18, .32], [.36, .17], [.64, .19], [.82, .34]].slice(0, reduce ? 2 : 4)
       .forEach(([fx, fl], i) => monkeys.push({ x: W * fx, len: H * fl + 40, phase: i * 1.4, delay: i * 250,
+        col: ["#5DBB63", "#F28C38", "#8E6CE0", "#3FA7D6"][i],
         hat: ["#E85D75", "#3FA7D6", "#F6C445", "#8E6CE0"][i], pom: ["#F6C445", "#F6C445", "#E85D75", "#5DBB63"][i] }));
     const qpt = (u, a, c, b) => (1 - u) * (1 - u) * a + 2 * u * (1 - u) * c + u * u * b;
-    const drawMonkey = (x, y, ang, hat, pom) => {
-      const B = "#8B5A3C", T = "#E8C39E";
+    const drawMonkey = (x, y, ang, col, hat, pom) => {
+      const B = col, T = "#E8C39E";
       ctx.save(); ctx.translate(x, y); ctx.rotate(-ang); ctx.scale(1.3, 1.3);
       ctx.strokeStyle = B; ctx.lineCap = "round"; ctx.lineWidth = 5;
       ctx.beginPath(); ctx.moveTo(-3, 0); ctx.lineTo(-9, 16); ctx.moveTo(3, 0); ctx.lineTo(9, 16); ctx.stroke();
@@ -3017,7 +3018,7 @@
         if (x < -70 || x > W + 70) continue; alive++;
         const ph = ((t / 650) + sk.ph) % 1;
         ctx.save(); ctx.globalAlpha = fade; ctx.translate(x, sk.lane - Math.abs(Math.sin(ph * TAU)) * 10); ctx.rotate(Math.sin(ph * TAU) * .08); ctx.scale(sk.s, sk.s);
-        drawFig(ctx, "skeleton", { ph, dance: true, eyes: "open", acc: "party", capCol: sk.hat, col: "#fff" });
+        drawFig(ctx, "skeleton", { ph, dance: true, eyes: "open", acc: "party", capCol: sk.hat, col: sk.hat });
         ctx.restore();
       }
       for (const sp of spiders) {
@@ -3103,7 +3104,7 @@
         for (let k = 1; k < 5; k++) {
           const u = k / 5; ctx.fill(ell(qpt(u, m.x, cx, hx) + (k % 2 ? 5 : -5), qpt(u, -4, cy, hy), 5.5, 2.6, k % 2 ? .6 : -.6));
         }
-        if (grow > .1) drawMonkey(hx, hy, ang, m.hat, m.pom);
+        if (grow > .1) drawMonkey(hx, hy, ang, m.col, m.hat, m.pom);
       }
       for (const b of balloons) {
         if (t < b.delay) { alive++; continue; }
