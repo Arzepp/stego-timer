@@ -296,7 +296,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 66</div>
+    <div id="ver">version 67</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -2925,7 +2925,7 @@
     // ---- ghosts: party ghosts fade in, float about for a moment, fade out, then turn up somewhere else ----
     const ghosts = [], ghostCv = document.createElement("canvas"), ghostCtx = ghostCv.getContext("2d");
     if (has("ghosts")) { const m = reduce ? 4 : 9; for (let i = 0; i < m; i++)
-      ghosts.push({ delay: i * 550, stay: 5000, gap: 300, turn: -1, x: 0, y: 0, s: 2.2 + Math.random() * .8, ph: Math.random(), dir: i % 2 ? 1 : -1, col: DREAM_COLS[i % DREAM_COLS.length] }); }
+      ghosts.push({ delay: i * 550, stay: 6800, gap: 300, turn: -1, x: 0, y: 0, s: 2.2 + Math.random() * .8, ph: Math.random(), dir: i % 2 ? 1 : -1, col: DREAM_COLS[i % DREAM_COLS.length] }); }
     const ghostSpot = g => {   // the emptiest of a few random places
       let best = -1;
       for (let i = 0; i < 12; i++) {
@@ -3038,7 +3038,7 @@
         if (t < g.delay) continue;
         const u = t - g.delay, turn = Math.floor(u / (g.stay + g.gap)), v = u - turn * (g.stay + g.gap);
         if (turn !== g.turn) { ghostSpot(g); g.turn = turn; }
-        const a = sm(Math.min(v, g.stay - v) / 1900); if (a <= 0) continue;   // 5 s from nothing to nothing: slowly in, a moment there, slowly out
+        const a = sm(Math.min(v, g.stay - v) / 1900); if (a <= 0) continue;   // 1.9 s in, 3 s fully there, 1.9 s out
         // drawn whole on its own little canvas first, so it fades as one shape
         const px = g.s * dpr, w = Math.ceil(52 * px), h = Math.ceil(72 * px);
         ghostCv.width = w; ghostCv.height = h; ghostCtx.setTransform(px, 0, 0, px, 26 * px, 65 * px);
