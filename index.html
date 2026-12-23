@@ -466,7 +466,7 @@
         cQ(c, "M-2 -6.2 Q0 -4.2 2 -6.2", CINK, .9);
       } },
     ghost: { name: "Ghost", title: "Ghost Timer", k: 2.1, headX: 9, hatK: .85, hatUp: 3.5, lid: "#DCE3EC", head: [0, -25, 9], eyes: [[-3.4, -25.6, 1.8], [3.4, -25.6, 1.8]], torso: [0, -13, 10.5, 7], box: [-24, -62, 24, 5],
-      // no feet: it floats along just above the ground, bobbing up and down, with its hem rippling
+      // no feet (though Alex likes that it still leaves footprints): it floats along just above the ground, bobbing up and down, with its hem rippling
       lift: o => 3.5 + Math.sin(o.ph * TAU) * (o.dance ? 3 : 1.6),
       body(c, o) {
         const [h, s] = hexToHsl(o.col), OL = hsl(h, Math.min(s, 45), 74), up = this.lift(o), w = Math.sin(o.ph * TAU) * 1.2;
@@ -1367,7 +1367,7 @@
     }
   }
   function showSteps(L) {
-    let n = 0; if (!(fig && FIGS[fig.kind].lift)) while (n < pathSteps.length && pathSteps[n].L <= L) n++;   // a floating figure leaves no footprints
+    let n = 0; while (n < pathSteps.length && pathSteps[n].L <= L) n++;
     if (n === stepsShown) return;
     for (let i = Math.min(n, stepsShown); i < Math.max(n, stepsShown); i++) pathSteps[i].g.setAttribute("visibility", i < n ? "visible" : "hidden");
     stepsShown = n;
@@ -2916,7 +2916,7 @@
     // ---- ghosts: party ghosts fade in, float about for a moment, fade out, then turn up somewhere else ----
     const ghosts = [], ghostCv = document.createElement("canvas"), ghostCtx = ghostCv.getContext("2d");
     if (has("ghosts")) { const m = reduce ? 4 : 9; for (let i = 0; i < m; i++)
-      ghosts.push({ delay: i * 330, stay: 2700 + Math.random() * 900, gap: 350, turn: -1, x: 0, y: 0, s: 2.2 + Math.random() * .8, ph: Math.random(), dir: i % 2 ? 1 : -1, col: DREAM_COLS[i % DREAM_COLS.length] }); }
+      ghosts.push({ delay: i * 550, stay: 5000, gap: 300, turn: -1, x: 0, y: 0, s: 2.2 + Math.random() * .8, ph: Math.random(), dir: i % 2 ? 1 : -1, col: DREAM_COLS[i % DREAM_COLS.length] }); }
     const ghostSpot = g => {   // the emptiest of a few random places
       let best = -1;
       for (let i = 0; i < 12; i++) {
@@ -3029,7 +3029,7 @@
         if (t < g.delay) continue;
         const u = t - g.delay, turn = Math.floor(u / (g.stay + g.gap)), v = u - turn * (g.stay + g.gap);
         if (turn !== g.turn) { ghostSpot(g); g.turn = turn; }
-        const a = Math.min(1, v / 750, (g.stay - v) / 750); if (a <= 0) continue;
+        const a = sm(Math.min(v, g.stay - v) / 1900); if (a <= 0) continue;   // 5 s from nothing to nothing: slowly in, a moment there, slowly out
         // drawn whole on its own little canvas first, so it fades as one shape
         const px = g.s * dpr, w = Math.ceil(52 * px), h = Math.ceil(72 * px);
         ghostCv.width = w; ghostCv.height = h; ghostCtx.setTransform(px, 0, 0, px, 26 * px, 65 * px);
