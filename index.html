@@ -465,6 +465,24 @@
         cE(c, -5, -6.6, 1.6, 1, "rgba(232,93,117,.55)"); cE(c, 5, -6.6, 1.6, 1, "rgba(232,93,117,.55)");
         cQ(c, "M-2 -6.2 Q0 -4.2 2 -6.2", CINK, .9);
       } },
+    ghost: { name: "Ghost", title: "Ghost Timer", k: 2.1, headX: 9, hatK: .85, hatUp: 3.5, lid: "#DCE3EC", head: [0, -25, 9], eyes: [[-3.4, -25.6, 1.8], [3.4, -25.6, 1.8]], torso: [0, -13, 10.5, 7], box: [-24, -62, 24, 5],
+      // no feet: it floats along just above the ground, bobbing up and down, with its hem rippling
+      lift: o => 3.5 + Math.sin(o.ph * TAU) * (o.dance ? 3 : 1.6),
+      body(c, o) {
+        const [h, s] = hexToHsl(o.col), OL = hsl(h, Math.min(s, 45), 74), up = this.lift(o), w = Math.sin(o.ph * TAU) * 1.2;
+        cE(c, 0, up - .4, 9.5 - up * .4, 1.7, "rgba(31,42,51,.16)");   // its shadow stays on the ground
+        const arm = sd => { const y = o.dance ? -25 : -14 + w * sd * .7; return `M${9 * sd} -18 Q${13 * sd} ${(y - 18) / 2} ${14.5 * sd} ${y}`; };
+        [-1, 1].forEach(sd => cQ(c, arm(sd), OL, 6.2));
+        const sheet = `M-11 -25 C-11 -40 11 -40 11 -25 L12 -3 Q${9 + w} 1.6 6 -2.4 Q${3 + w} 1.6 0 -2.4 Q${-3 + w} 1.6 -6 -2.4 Q${-9 + w} 1.6 -12 -3 Z`;
+        cQ(c, sheet, OL, 1.8); cP(c, sheet, "#fff");
+        [-1, 1].forEach(sd => cQ(c, arm(sd), "#fff", 4.4));
+      },
+      headDraw(c, o, headOnly) {
+        const [h, s] = hexToHsl(o.col);
+        if (headOnly) { cE(c, 0, -25, 11.4, 11.2, hsl(h, Math.min(s, 45), 74)); cE(c, 0, -25, 10.5, 10.3, "#fff"); }   // asleep, with just its head showing
+        cE(c, -6.6, -21.6, 1.9, 1.2, "rgba(232,93,117,.5)"); cE(c, 6.6, -21.6, 1.9, 1.2, "rgba(232,93,117,.5)");
+        cQ(c, "M-3 -21.6 Q0 -17.8 3 -21.6", CINK, 1.1);
+      } },
     skeleton: { name: "Skeleton", title: "Skeleton Timer", k: 1.8, headX: 8, head: [0, -38.5, 7.2], eyes: [[-2.7, -38.8, 2], [2.7, -38.8, 2]], socket: true, lid: "#F4F1EA",
       torso: [0, -24, 7, 8], box: [-24, -68, 24, 6],
       body(c, o) {
@@ -556,8 +574,9 @@
   function drawFig(c, kind, o, headOnly) {
     const F = FIGS[kind];
     c.save(); if (F.rock && !headOnly) c.rotate(F.rock(o));   // rocking figures tip side to side about their feet
+    if (F.lift && !headOnly) c.translate(0, -F.lift(o));   // floating figures hover above the ground
     if (!headOnly) { F.body(c, o); if (o.acc === "towel") bodyTowel(c, F, o); }
-    F.headDraw(c, o); figEyes(c, F, o); figAcc(c, F, o);
+    F.headDraw(c, o, headOnly); figEyes(c, F, o); figAcc(c, F, o);
     c.restore();
   }
   function renderFig(kind, opts = {}, headOnly = false) {
@@ -1338,7 +1357,7 @@
     }
   }
   function showSteps(L) {
-    let n = 0; while (n < pathSteps.length && pathSteps[n].L <= L) n++;
+    let n = 0; if (!(fig && FIGS[fig.kind].lift)) while (n < pathSteps.length && pathSteps[n].L <= L) n++;   // a floating figure leaves no footprints
     if (n === stepsShown) return;
     for (let i = Math.min(n, stepsShown); i < Math.max(n, stepsShown); i++) pathSteps[i].g.setAttribute("visibility", i < n ? "visible" : "hidden");
     stepsShown = n;
