@@ -296,7 +296,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 63</div>
+    <div id="ver">version 64</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -1129,7 +1129,7 @@
   let lastDream = "";
   const DREAM_SCALE = 3.4;   // twice the old 1.7 (Alex, v42): how big the dream bubble (and what's in it) is drawn
   const DREAM_BOX = { cx: -10, half: 37, bottom: -58, tall: 49 };   // the cloud as drawn below, before scaling
-  // The bubble always floats clear above the whole bed (Alex, v63). top: the highest point of the bed with anyone in it;
+  // The bubble always floats clear above the whole bed (Alex, v64). top: the highest point of the bed with anyone in it;
   // head: where the sleeper's head is, so the little dots can lead from it up to the bubble.
   function dreamBubble(parent, top, head) {
     const S = DREAM_SCALE, B = DREAM_BOX, bottom = top - 10, half = B.half * S;
