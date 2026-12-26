@@ -296,7 +296,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 69</div>
+    <div id="ver">version 70</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -1615,9 +1615,9 @@
     el("path", { d: "M30 -1 q4 -1 7 1", stroke: "#fff", "stroke-width": 1.6, fill: "none", "stroke-linecap": "round" }, boat);   // little bow wave
     // a short word on a white pill in the middle of its side; flipped back so it never reads backwards
     const lg = el("g", { transform: "translate(0 -15)" }, boat), lf = el("g", {}, lg);
-    const pill = el("rect", { y: -10.5, height: 21, rx: 10.5, fill: "#fff", stroke: GRD, "stroke-width": 1.6 }, lf);
-    const letter = el("text", { y: 6, "text-anchor": "middle", "font-size": 17, "font-weight": 800, fill: GRD, "font-family": 'ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif' }, lf);
-    letter.setWord = w => { letter.textContent = w; const pw = 10 + w.length * 12; pill.setAttribute("x", -pw / 2); pill.setAttribute("width", pw); };
+    const pill = el("rect", { y: -8.5, height: 17, rx: 8.5, fill: "#fff", stroke: GRD, "stroke-width": 1.6 }, lf);
+    const letter = el("text", { y: 4.7, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: GRD, "font-family": 'ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif' }, lf);
+    letter.setWord = w => { letter.textContent = w; const pw = 8 + w.length * 9.6; pill.setAttribute("x", -pw / 2); pill.setAttribute("width", pw); };
     letter.setWord("CAT");
     return { wake, boat, letter, lf };
   }
@@ -1847,7 +1847,7 @@
       if (water && !night) {
         const hs = []; for (let x = Math.max(bb.x, 14); x < Math.min(bb.x + bb.width, W - 14); x += 10) { const ys = []; for (let y = bb.y; y <= bb.y + bb.height; y += 3) if (inside(x, y)) ys.push(y); if (ys.length) hs.push(ys[ys.length - 1] - ys[0]); }
         hs.sort((p, q) => p - q);
-        const sc = Math.max(.5, Math.min(.95, (hs[hs.length >> 1] || 80) / 95)), lane = laneOf(hit, inside, 42 * sc, 8), pts = lane.pts;
+        const sc = 1.3 * Math.max(.5, Math.min(.95, (hs[hs.length >> 1] || 80) / 95)), lane = laneOf(hit, inside, 42 * sc, 8), pts = lane.pts;
         // the ferry is long: where the shore curves, nudge its path out into open water until the whole hull (and cabin) is on the water
         const hw = 34 * sc, tall = 44 * sc;
         const nudge = () => pts.forEach(p => {
@@ -1874,7 +1874,19 @@
         // once a minute it comes in from off the screen, sails one lap and goes off again
         let at = 0, ferryLap = -1, ferryLetter = "";
         // short, easy words for a little one learning to read
-        const LETTERS = "CAT DOG SUN BUS HAT PIG COW BEE BED CUP MUM DAD UP GO HI YES BOX FOX HEN RED BIG MAP EGG ANT OWL ZOO SEA SKY TOY CAR VAN JAM BUG FUN RUN HOP MOP PEN TOP NET LOG BAT HUG MUD ICE".split(" ");
+        const LETTERS = ["AM", "AN", "AS", "AT", "BE", "BY", "DO", "GO", "HE", "HI", "IF", "IN", "IS", "IT", "ME", "MY", "NO", "OF", "OH", "OK",
+          "ON", "OR", "OX", "SO", "TO", "UP", "US", "WE", "ACE", "ADD", "AGE", "AIR", "ANT", "APE", "ARM", "ART", "ASK", "BAG", "BAT", "BED",
+          "BEE", "BIG", "BIN", "BIB", "BOW", "BOX", "BOY", "BUD", "BUG", "BUN", "BUS", "BUT", "BUY", "CAB", "CAN", "CAP", "CAR", "CAT", "COB", "COT",
+          "COW", "CRY", "CUB", "CUP", "CUT", "DAD", "DAY", "DEN", "DIG", "DIP", "DOG", "DOT", "DRY", "EAR", "EAT", "EGG", "ELF", "ELK", "EMU", "END",
+          "EYE", "FAN", "FAR", "FED", "FEW", "FIG", "FIN", "FIT", "FIX", "FLY", "FOG", "FOR", "FOX", "FUN", "FUR", "GAP", "GAS", "GEM", "GET", "GUM",
+          "HAM", "HAT", "HEN", "HER", "HEY", "HID", "HIM", "HIP", "HIS", "HIT", "HOP", "HOT", "HOW", "HUG", "HUM", "HUT", "ICE", "INK", "ITS", "JAM",
+          "JAR", "JAW", "JET", "JOB", "JOG", "JOY", "JUG", "KEY", "KID", "KIT", "LAP", "LAY", "LEG", "LET", "LID", "LIP", "LOG", "LOT", "LOW", "MAD",
+          "MAN", "MAP", "MAT", "MIX", "MOM", "MOP", "MUD", "MUG", "MUM", "NAP", "NET", "NEW", "NOD", "NOT", "NOW", "NUT", "OAK", "ODD", "OIL", "OLD",
+          "ONE", "OUR", "OUT", "OWL", "OWN", "PAD", "PAN", "PAT", "PAW", "PEA", "PEG", "PEN", "PET", "PIE", "PIG", "PIN", "PIT", "POD", "POP", "POT",
+          "PUP", "PUT", "RAG", "RAM", "RAN", "RAT", "RAW", "RED", "RIB", "RIP", "ROD", "ROW", "RUB", "RUG", "RUN", "SAD", "SAT", "SAW", "SAY", "SEA",
+          "SEE", "SET", "SEW", "SHE", "SIP", "SIT", "SIX", "SKI", "SKY", "SOB", "SON", "SOW", "SPY", "SUM", "SUN", "TAG", "TAN", "TAP", "TEA", "TEN",
+          "THE", "TIE", "TIN", "TIP", "TOE", "TON", "TOO", "TOP", "TOY", "TRY", "TUB", "TUG", "TWO", "VAN", "VET", "WAG", "WAX", "WAY", "WEB", "WET",
+          "WHO", "WHY", "WIG", "WIN", "YAK", "YAM", "YAP", "YES", "YET", "YUM", "ZAP", "ZIG", "ZIP", "ZOO"];
         const d0 = pts.reduce((m, p) => p.x < m.x ? p : m, pts[0]).d, lapT = () => Math.min(56, len / ((siteTruckSpeed || ferryPace(len)) / 3));
         const sail = t => {
           const T = lapT(), k = t % 60, d = k < T ? d0 + len * k / T : d0, w = laneAt(pts, len, d, at); at = w.at;
