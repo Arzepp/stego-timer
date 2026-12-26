@@ -296,7 +296,7 @@
       <label class="toggle"><input type="checkbox" id="sound" checked> Chime when a lap finishes</label>
     </div>
     <div class="setting"><button id="reset">Reset timer</button></div>
-    <div id="ver">version 68</div>
+    <div id="ver">version 69</div>
   </div>
 
 <canvas id="confetti" aria-hidden="true" style="display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10"></canvas>
@@ -319,7 +319,7 @@
   };
 
   /* ---------- settings ---------- */
-  let settings = { bg: BG_SWATCHES[0], dino: DINO_SWATCHES[0], durMs: 5 * 60000, sound: true, kind: "stego", bedtime: false, bgNight: "#1E2A4A", bath: false, bgBath: "#CDEEF6", durByMode: {}, track: "circle", stops: { food: false, med: false, teeth: false } };
+  let settings = { bg: BG_SWATCHES[0], dino: DINO_SWATCHES[0], durMs: 5 * 60000, sound: true, kind: "stego", bedtime: false, bgNight: "#1E2A4A", bath: false, bgBath: "#CDEEF6", durByMode: {}, track: "circle", stops: { food: false, med: false, teeth: false, toilet: false } };
   const BATH_SWATCHES = ["#CDEEF6", "#E3F1FB", "#D8E4FF", "#FBE3EC", "#E4F5DC", "#F7F0D6"];
   const modeOf = () => settings.bath ? "bath" : settings.bedtime ? "bed" : "day";
   try { Object.assign(settings, JSON.parse(localStorage.getItem("stegoTimer") || "{}")); } catch (e) {}
@@ -1310,7 +1310,8 @@
   /* ---------- winding path track ---------- */
   const pathActive = () => settings.track === "path" && !settings.bath;
   const PATH_SCALE = .55;
-  let pathEl = null, pathLen = 0, pathFood = [], pathSteps = [], stepsShown = 0, pathFlip = 1, pathDestAt = null, pathStops = [], heldAt = null, trainClock = 0;
+  let pathEl = null, pathLen = 0, pathFood = [], pathSteps = [], stepsShown = 0, pathFlip = 1, pathDestAt = null, pathStops = [], heldAt = null;
+  const trains = [], timetable = { empty: 1e9, since: 0 };   // the trains on the track, first one first, and how many seconds it has been empty and since the last one came
   const PARTY_FIG = { monkeys: "monkey", crabs: "crab", pirates: "pirate", ballerinas: "ballerina", elves: "elf", skeletons: "skeleton", spiders: "spider", ghosts: "ghost" };
   function buildPath() {
     const ps = $("pathSvg"), W = viewW(), H = viewH();
@@ -1343,7 +1344,8 @@
     for (let i = 0; i < passes; i++) {
       const flip = i % 2 ? -1 : 1;
       if (i === passes - 1) { d += wave(x, dir > 0 ? W - 112 : 112, y, flip); break; }
-      const xe = dir > 0 ? xr : xl, xa = xe - dir * rx, k = dir * rx * 4 / 3;
+      // the last bend is tucked in a little, so the teeth stop and its branch line fit between it and the edge of the screen
+      const xe = dir > 0 ? xr - (i === 2 ? 34 : 0) : xl, xa = xe - dir * rx, k = dir * rx * 4 / 3;
       d += wave(x, xa, y, flip, i ? 0 : rise) + ` C${xa + k} ${y} ${xa + k} ${ys[i + 1]} ${xa} ${ys[i + 1]}`;
       pockets.push({ dir, xa, reach: rx - 19 });
       y = ys[i + 1]; dir = -dir; x = xa;
@@ -1919,7 +1921,7 @@
       x = Math.min(x, plain[i][0] + (yc - plain[i][1]) * 1.3);   // steep enough to cross each road row, not run along it
       plain.push([x, yc]);
     });
-    let way = [S], from = 0, tunIn = null, tunOut = null, stripAt = null;
+    let way = [S], from = 0, tunIn = null, tunOut = null, stripAt = null, branch = null, fork = null;
     if (pockets.length >= 2) {
       way = []; from = 2;
       const rowY = (i, x) => rows[i].reduce((b, p) => Math.abs(p[0] - x) < Math.abs(b[0] - x) ? p : b, rows[i][0])[1];
@@ -1961,7 +1963,7 @@
         for (let x = X1 - 50; x > cx + 10; x -= 45) way.push([x, yT]);
         uBend(cx, yT, yL, -r * 1.1);
         for (let x = cx + 45; x < W; x += 45) way.push([x, yL]); E[1] = yL;
-        if (low3) spots.push({ key: "med", row: 1, x: (cx + X1) / 2 - 6, side: 1 }, { key: "teeth", row: 2, x: Math.max(cx + 38, Math.min(W - 150, Math.max(cx + 60, W * .62))), side: -1 });
+        if (low3) spots.push({ key: "med", row: 1, x: (cx + X1) / 2 - 6, side: 1 }, { key: "teeth", row: 2, x: Math.max(cx + 22, W - 198), side: -1, half: 20 }, { key: "toilet", row: 2, x: Math.max(cx + 82, W - 134), side: -1, half: 20 });
       } else {
         // left along the back edge of the mesa top, into a tunnel there that runs under the mesa, slants down and turns under the ground,
         // and comes out of the foot of the cliff further left, heading left (Alex's drawing)
@@ -1987,15 +1989,21 @@
           for (let x = bx + 20; x < x2 - 12; x += 24) way.push([x, rowY(2, x) + OFF2]);
           way.push([x2, rowY(2, x2) + OFF2]);
           banks.t2 = win(-1e4, XL + 14, 36); banks.flare = bx - bulge + 2; spots.push({ key: "med", row: 2, x: medX, side: 1 });
-          const wide = W - XL > 330, along = x => { for (x += 40; x < W - 20; x += 40) way.push([x, rowY(3, x) + 38]); E[0] = W + 40; E[1] = rowY(3, W) + 40; };   // wide screens: on along below the last road
-          // down in an S to run along beside the teeth stop, above the last road, then down over the road and away
+          // down in an S to run along beside the short toilet stop, above the last road, then down over the road to the points.
+          // There the line splits in two (Alex's drawing): one way off at the bottom right, the other round and up the right-hand edge past the teeth stop
           const yt = x => rowY(3, x) - STOP_OFF, fall = yt(XL + 50) - way[way.length - 1][1], more = Math.max(0, Math.min(fall * 1.1 - 70, W - 480));
-          const Xc = Math.min(XL + 136, W - 92) + more, tx = (XL + 38 + more + Xc) / 2, x3 = tx - 38, x4 = tx + 40;
-          sBend([x3, yt(x3)]);
-          for (let x = x3 + 24; x < x4 - 12; x += 24) way.push([x, yt(x)]);
-          way.push([x4, yt(x4)]);
-          if (wide) { sBend([x4 + 160, rowY(3, x4 + 160) + 38]); along(x4 + 160); } else { sBend([W + 40, yE + 92], .5, 1); E = null; }
-          banks.b2 = win(XL - 10 + more, 1e4, 38); spots.push({ key: "teeth", row: 3, x: tx, side: -1 });
+          const tx = XL + 60 + more, x3 = tx - 24, x4 = tx + 22, yR = rowY(3, W), xU = W - 20, F = [W - 78, yR + 20];
+          sBend([x3, yt(x3)]); way.push([tx, yt(tx)], [x4, yt(x4)]);
+          const bez = (to, a, b, c, d) => { for (let i = 1; i <= 8; i++) { const t = i / 8, u = 1 - t; to.push([0, 1].map(k => u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * d[k])); } };
+          const p4 = [x4, yt(x4)], dx = F[0] - x4;
+          bez(way, p4, [x4 + dx * .5, p4[1] + dx * .1], [F[0] - dx * .42, F[1] - 26], F);
+          branch = way.slice(); fork = F;
+          bez(branch, F, [F[0] + 28, F[1] + 18], [xU, yR + 40], [xU, yR - 14]);
+          branch.push([xU, yR - 40], [xU, yR - 66], [xU, yR - 92]);
+          bez(branch, [xU, yR - 92], [xU, yR - 122], [xU + 14, yR - 142], [W + 40, yR - 156]);
+          bez(way, F, [F[0] + 30, F[1] + 20], [W - 34, yE + 74], [W + 40, yE + 92]); E = null;
+          banks.b2 = win(XL - 10 + more, 1e4, 38);
+          spots.push({ key: "toilet", row: 3, x: tx, side: -1, half: 20 }, { key: "teeth", at: [xU, yR - 58], half: 27 });
           from = 3;
         } else { way.push([xW, y2]); plain[2] = [xW, y2]; }
       }
@@ -2010,38 +2018,51 @@
     if (E) way.push(E);
     // run on past both ends, so the whole train can wait out of sight
     const ext = (a, b, k) => { const dx = a[0] - b[0], dy = a[1] - b[1], m = Math.hypot(dx, dy) || 1; return [a[0] + dx / m * k, a[1] + dy / m * k]; };
-    way.unshift(ext(way[0], way[1], 130)); way.push(ext(way[way.length - 1], way[way.length - 2], 130));
-    // a smooth curve through every point (Catmull-Rom)
     const P = ([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`;
-    let d = `M${P(way[0])}`;
-    for (let i = 0; i < way.length - 1; i++) {
-      const a = way[Math.max(0, i - 1)], b = way[i], c = way[i + 1], e = way[Math.min(way.length - 1, i + 2)];
-      d += ` C${P([b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6])} ${P([c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6])} ${P(c)}`;
-    }
-    // iron out every little wobble: each point becomes a soft average of the track either side of it
-    const line = el("path", { d, fill: "none" }, $("pathRail")), raw = [], pts = [], SM = 16;
-    for (let L = 0, n = line.getTotalLength(); L <= n; L += 2) raw.push(line.getPointAtLength(L));
-    const wt = Array.from({ length: 2 * SM + 1 }, (_, k) => Math.exp(-(((k - SM) / 7) ** 2) / 2)), sum = wt.reduce((a, b) => a + b, 0);
-    const soft = raw.map((p, j) => { const n = Math.min(j, raw.length - 1 - j); if (n < SM) return p; let x = 0, y = 0; for (let k = -SM; k <= SM; k++) { x += raw[j + k].x * wt[k + SM]; y += raw[j + k].y * wt[k + SM]; } return { x: x / sum, y: y / sum }; });
-    line.setAttribute("d", "M" + soft.map(p => `${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(" L"));
-    const len = line.getTotalLength();
-    for (let L = 0; L <= len; L += 2) { const p = line.getPointAtLength(L); pts.push({ x: p.x, y: p.y, d: L }); }
-    pts.forEach((p, j) => { const q = pts[Math.min(pts.length - 1, j + 1)], o = pts[Math.max(0, j - 1)], m = Math.hypot(q.x - o.x, q.y - o.y) || 1; p.tx = (q.x - o.x) / m; p.ty = (q.y - o.y) / m; });
-    line.remove();
+    const trace = way => {
+      way.unshift(ext(way[0], way[1], 130)); way.push(ext(way[way.length - 1], way[way.length - 2], 130));
+      // a smooth curve through every point (Catmull-Rom)
+      let d = `M${P(way[0])}`;
+      for (let i = 0; i < way.length - 1; i++) {
+        const a = way[Math.max(0, i - 1)], b = way[i], c = way[i + 1], e = way[Math.min(way.length - 1, i + 2)];
+        d += ` C${P([b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6])} ${P([c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6])} ${P(c)}`;
+      }
+      // iron out every little wobble: each point becomes a soft average of the track either side of it
+      const line = el("path", { d, fill: "none" }, $("pathRail")), raw = [], pts = [], SM = 16;
+      for (let L = 0, n = line.getTotalLength(); L <= n; L += 2) raw.push(line.getPointAtLength(L));
+      const wt = Array.from({ length: 2 * SM + 1 }, (_, k) => Math.exp(-(((k - SM) / 7) ** 2) / 2)), sum = wt.reduce((a, b) => a + b, 0);
+      const soft = raw.map((p, j) => { const n = Math.min(j, raw.length - 1 - j); if (n < SM) return p; let x = 0, y = 0; for (let k = -SM; k <= SM; k++) { x += raw[j + k].x * wt[k + SM]; y += raw[j + k].y * wt[k + SM]; } return { x: x / sum, y: y / sum }; });
+      line.setAttribute("d", "M" + soft.map(p => `${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(" L"));
+      for (let L = 0, n = line.getTotalLength(); L <= n; L += 2) { const p = line.getPointAtLength(L); pts.push({ x: p.x, y: p.y, d: L }); }
+      pts.forEach((p, j) => { const q = pts[Math.min(pts.length - 1, j + 1)], o = pts[Math.max(0, j - 1)], m = Math.hypot(q.x - o.x, q.y - o.y) || 1; p.tx = (q.x - o.x) / m; p.ty = (q.y - o.y) / m; });
+      line.remove();
+      return pts;
+    };
+    const pts = trace(way), len = pts[pts.length - 1].d;
     // the stretch inside the tunnel, as distances along the track
     const near = q => pts.reduce((b, p) => (p.x - q[0]) ** 2 + (p.y - q[1]) ** 2 < (b.x - q[0]) ** 2 + (b.y - q[1]) ** 2 ? p : b, pts[0]).d;
     const last = q => pts.reduce((b, p) => (p.x - q[0]) ** 2 + (p.y - q[1]) ** 2 < 25 ? p.d : b, near(q));   // the way out: the last time the track passes it
     const tunnel = tunIn ? [near(tunIn), last(tunOut)] : null, strip = tunIn && stripAt ? [near(stripAt), tunnel[0]] : null;
+    // the branch line shares the main line's track as far as the points
+    let alt = null, forkAt = 0;
+    if (branch) {
+      alt = trace(branch); forkAt = Math.max(0, near(fork) - 6);
+      for (let j = 0; j <= forkAt / 2; j++) alt[j] = pts[j];
+    }
     // each stop: where along the road the walker stands, in the middle of the platform, and the nearest bit of track
     const stops = spots.map(s => {
-      const c = rows[s.row].reduce((b, p) => Math.abs(p[0] - s.x) < Math.abs(b[0] - s.x) ? p : b);
+      const c = s.at || rows[s.row].reduce((b, p) => Math.abs(p[0] - s.x) < Math.abs(b[0] - s.x) ? p : b);
       let L = 0, best = 1e9;
       for (let l = 0; l <= pathLen; l += 2) { const p = pathEl.getPointAtLength(l), q = (p.x - c[0]) ** 2 + (p.y - c[1]) ** 2; if (q < best) { best = q; L = l; } }
-      return { key: s.key, side: s.side, L, d: near([c[0], c[1] + s.side * STOP_OFF]) };
+      const line = s.at ? alt : pts, t = s.at || [c[0], c[1] + s.side * STOP_OFF], q = line.reduce((b, p) => (p.x - t[0]) ** 2 + (p.y - t[1]) ** 2 < (b.x - t[0]) ** 2 + (b.y - t[1]) ** 2 ? p : b);
+      // dir: which side of the track the road (and so the platform) is on; upright: beside a bit of track that runs up the screen
+      const w = pathEl.getPointAtLength(L), dir = (w.x - q.x) * -q.ty + (w.y - q.y) * q.tx > 0 ? 1 : -1;
+      return { key: s.key, L, d: q.d, line, dir, half: s.half || 36, front: s.side !== 1, upright: !!s.at };
     }).sort((a, b) => a.L - b.L);
     // ground to keep clear of plants, pebbles and machines: the platforms and where the signs stand
-    const keep = stops.flatMap(s => { const p = pts[Math.round(s.d / 2)]; return [-32, -16, 0, 16, 32].flatMap(o => [16, 34].map(u => ({ x: p.x + o, y: p.y - s.side * u }))); });
-    return { pts, len, way, tunnel, strip, banks, stops, keep };
+    const keep = stops.flatMap(s => { const p = s.line[Math.round(s.d / 2)]; return s.upright ? [-70, -50, -30, -10, 10, 30].map(o => ({ x: p.x - 16, y: p.y + o })) : [-32, -16, 0, 16, 32].flatMap(o => [16, 34].map(u => ({ x: p.x + o, y: p.y + (s.front ? 1 : -1) * u }))); });
+    if (alt) keep.push(...alt.filter((p, j) => p.d > forkAt && j % 4 === 0));
+    return { pts, len, way, tunnel, strip, banks, stops, keep, alt, forkAt };
   }
   // Train colours: [main, darker trim] by day, muted at bedtime
   const TRAIN_COLS = [["#E8504A", "#C23B36"], ["#4A90D9", "#3A76B8"], ["#F6BE3C", "#D99A1E"], ["#5DB15A", "#438F42"], ["#F28C38", "#D26F20"], ["#9B7BD4", "#7C5DB8"], ["#3FB7B0", "#2B958F"]];
@@ -2120,18 +2141,19 @@
     med: '<rect x="-6" y="-12" width="12" height="5" rx="1.5" fill="#E9EDF2" stroke="#8A97A8" stroke-width="1"/><path d="M-5 -7H5V-5Q9 -4 9 0V9Q9 12 6 12H-6Q-9 12 -9 9V0Q-9 -4 -5 -5Z" fill="#4A90D9"/><rect x="-7" y="-2" width="14" height="11.5" rx="1.5" fill="#fff"/><path d="M0 0V7.5M-3.75 3.75H3.75" stroke="#E0524A" stroke-width="3" stroke-linecap="round"/>',
     teeth: '<g transform="rotate(-40)"><rect x="-14" y="-1.7" width="28" height="3.8" rx="1.9" fill="#E85D75"/><rect x="4" y="-7" width="9" height="5.5" rx="1" fill="#fff" stroke="#9FB2C8" stroke-width=".9"/><path d="M7 -6.5V-2M10 -6.5V-2" stroke="#9FB2C8" stroke-width=".9"/><path d="M3.5 -7Q5 -11 8 -9.5Q11 -12 13.5 -7Z" fill="#6CCBE0"/></g>'
   };
-  const FRUITS = ["apple", "orange", "banana", "avocado", "grapes"], STOP_COLS = { food: "#D06BB8", med: "#4F7FD0", teeth: "#D0605A" };
+  STOP_ICONS.toilet = '<rect x="-11" y="-12" width="7.5" height="14" rx="1.8" fill="#DCE9F5" stroke="#7E90A6" stroke-width="1.2"/><path d="M-6 1H11C11 6.5 7.5 8.5 4 8.8L5 12H-5.5L-5 8Q-7 5 -6 1Z" fill="#fff" stroke="#7E90A6" stroke-width="1.2" stroke-linejoin="round"/><rect x="-6.5" y="-1.6" width="18.5" height="3.4" rx="1.7" fill="#4FA89C"/><rect x="-9.2" y="-9.5" width="3.8" height="1.6" rx=".8" fill="#7E90A6"/>';
+  const FRUITS = ["apple", "orange", "banana", "avocado", "grapes"], STOP_COLS = { food: "#D06BB8", med: "#4F7FD0", teeth: "#D0605A", toilet: "#3F9A8E" };
   let stopFruit = pick(FRUITS);
   const stopIcon = key => STOP_ICONS[key === "food" ? stopFruit : key];
-  // A platform between the road and the track, with its sign standing at the left end so it is clear of the walker, who stops in the middle.
-  function trainStop(parent, rail, s) {
-    const half = 36, ps = rail.pts.filter(p => Math.abs(p.d - s.d) <= half), g = el("g", {}, parent);
-    const o = 18 * (rail.pts[Math.round(s.d / 2)].tx > 0 ? -s.side : s.side);   // towards the road
+  // A platform between the road and the track, with its sign standing at the left end (or the top end, where the track runs up the screen) so it is clear of the walker, who stops in the middle.
+  function trainStop(parent, s) {
+    const ps = s.line.filter(p => Math.abs(p.d - s.d) <= s.half), g = el("g", {}, parent);
+    const o = 18 * s.dir;   // towards the road
     const line = k => "M" + ps.map(p => `${(p.x - p.ty * o * k).toFixed(1)} ${(p.y + p.tx * o * k).toFixed(1)}`).join(" L"), slab = (k, col, w, extra = {}) => el("path", Object.assign({ d: line(k), stroke: col, "stroke-width": w, fill: "none", "stroke-linecap": "round" }, extra), g);
     const night = settings.bedtime;
     slab(1, night ? "#3B3550" : "#8F8272", 13, { transform: "translate(0 3)" }); slab(1, night ? "#8C84A0" : "#C9BDAE", 13);
     slab(.74, night ? "#E8C56A" : "#F2B632", 1.8, { "stroke-dasharray": "5 3" });   // yellow safety line along the track side
-    const e = ps.reduce((b, p) => p.x < b.x ? p : b), x = e.x - e.ty * o + 3, y = e.y + e.tx * o + (s.side > 0 ? 1 : 5);
+    const e = ps.reduce((b, p) => (s.upright ? p.y < b.y : p.x < b.x) ? p : b), x = e.x - e.ty * o + (s.upright ? -1 : 3), y = e.y + e.tx * o + (s.front ? s.upright ? 1 : 5 : 1);
     s.sign = el("g", { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(.8)` }, g);
   }
   // the platforms are always there; a stop only has its sign at bedtime, when it is switched on
@@ -2148,9 +2170,18 @@
     el("rect", { x: -18, y: -46, width: 36, height: 35, rx: 6, fill: "#FFF6E2", stroke: col, "stroke-width": 3 }, sg);
     el("g", { transform: "translate(0 -28.5) scale(1.12)" }, sg).innerHTML = stopIcon(key);
   }
+  // The points: a little lever beside the track where the line splits. It leans the way the next train will go.
+  function pointsLever(parent, p, night) {
+    const g = el("g", { transform: `translate(${(p.x - p.ty * 19).toFixed(1)} ${(p.y + p.tx * 19).toFixed(1)})` }, parent);
+    el("rect", { x: -6, y: -2, width: 12, height: 4.5, rx: 1.5, fill: night ? "#3B3550" : "#6B7078" }, g);
+    const arm = el("g", {}, g);
+    el("path", { d: "M0 -1 L0 -12", stroke: night ? "#8C84A0" : "#8C9299", "stroke-width": 2.2, "stroke-linecap": "round" }, arm);
+    el("circle", { cx: 0, cy: -13, r: 3.4, fill: night ? "#B5524E" : "#E8504A" }, arm);
+    return up => arm.setAttribute("transform", `rotate(${up ? 28 : -28})`);
+  }
   function buildTrain(rail, terr, night) {
     const g = $("pathRail"); g.innerHTML = "";
-    const { pts, len } = rail, water = terr.shapes.filter(s => s._kind === "water"), site = terr.siteRail;
+    const { pts, len, alt, forkAt } = rail, water = terr.shapes.filter(s => s._kind === "water"), site = terr.siteRail;
     const roadPts = []; for (let L = 0; L <= pathLen; L += 6) roadPts.push(pathEl.getPointAtLength(L));
     const onRoad = p => roadPts.some(q => (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < 22 * 22);
     const tun = rail.tunnel, inTun = d => !!tun && d > tun[0] && d < tun[1];   // no track to see inside the tunnel
@@ -2181,18 +2212,30 @@
       const inSite = run.filter(p => p.site), outSite = run.filter(p => !p.site);
       [[inSite, siteG], [outSite, trackG]].forEach(([ps, pg]) => runs2(ps).forEach(r => el("path", { d: line(r), stroke: col.bed, "stroke-width": 16, fill: "none", "stroke-linecap": "round" }, pg)));
     });
+    // the branch line, from the points on; while the two lines are still close together they share long sleepers
+    const side = alt ? alt.filter(p => p.d >= forkAt) : [], apart = p => { const q = pts[Math.round(p.d / 2)]; return q ? Math.hypot(p.x - q.x, p.y - q.y) : 99; };
+    side.forEach(p => { p.road = onRoad(p); p.near = apart(p) < 15; });
+    if (alt) runs2(side.filter(p => !p.road)).forEach(r => el("path", { d: line(r), stroke: col.bed, "stroke-width": 16, fill: "none", "stroke-linecap": "round" }, trackG));
+    side.forEach(p => {
+      const j = Math.round(p.d / 2), q = pts[j]; if (j % 5 || p.road) return;
+      const [a, b] = p.near ? [p, q] : [p, p];
+      el("path", { d: `M${(a.x + a.ty * 7).toFixed(1)} ${(a.y - a.tx * 7).toFixed(1)} L${(b.x - b.ty * 7).toFixed(1)} ${(b.y + b.tx * 7).toFixed(1)}`, stroke: col.sleeper, "stroke-width": 3.2, "stroke-linecap": "round" }, trackG);
+      if (p.near) q.long = true;
+    });
     function runs2(ps) { const out = []; let cur = null, last = -9; ps.forEach(p => { if (!cur || p.d - last > 3) out.push(cur = []); cur.push(p); last = p.d; }); return out; }
     // sleepers, then the two rails on top
     pts.forEach((p, j) => {
-      if (j % 5 || p.road || p.tun) return;
+      if (j % 5 || p.road || p.tun || p.long) return;
       const pg = p.site ? siteG : trackG;
       el("path", { d: `M${(p.x - p.ty * 7).toFixed(1)} ${(p.y + p.tx * 7).toFixed(1)} L${(p.x + p.ty * 7).toFixed(1)} ${(p.y - p.tx * 7).toFixed(1)}`, stroke: bridge[j] ? col.deckD : col.sleeper, "stroke-width": 3.2, "stroke-linecap": "round" }, pg);
     });
     [[pts.filter(p => p.site && !p.tun), siteG], [pts.filter(p => !p.site && !p.tun), trackG]].forEach(([ps, pg]) => runs2(ps).forEach(r => [-4, 4].forEach(o =>
       el("path", { d: line(r, o), stroke: col.rail, "stroke-width": 1.8, fill: "none", "stroke-linecap": "round" }, pg))));
+    [-4, 4].forEach(o => side.length && el("path", { d: line(side, o), stroke: col.rail, "stroke-width": 1.8, fill: "none", "stroke-linecap": "round" }, trackG));
+    const points = alt && pointsLever(trackG, pts[Math.round(forkAt / 2) + 4], night);
     // the train itself rides above everything on the ground, with its smoke above it; stops above the track are nearer to us, so they go in front of it
     const behindG = el("g", {}, g), tg = el("g", {}, g), coverG = el("g", {}, g), onTopG = el("g", {}, g), smokeG = el("g", {}, g), frontG = el("g", {}, g);
-    rail.stops.forEach(s => trainStop(s.side > 0 ? behindG : frontG, rail, s));
+    rail.stops.forEach(s => trainStop(s.front ? frontG : behindG, s));
     pathStops = rail.stops; drawSigns();
     const sc = Math.max(.75, Math.min(1, viewW() / 480));
     terr.onTop = onTopG;
@@ -2231,24 +2274,34 @@
       el("path", { d: `M-9999 -9999 H9999 V9999 H-9999 Z M${xr.toFixed(1)} ${(ay - 60).toFixed(1)} H${(xr + 140).toFixed(1)} V${(ay + 8).toFixed(1)} H${xr.toFixed(1)} Z`, "clip-rule": "evenodd" }, cp);
       tg.setAttribute("clip-path", `url(#${cid})`);
     }
-    const at = d => pts[Math.max(0, Math.min(pts.length - 1, Math.round(d / 2)))];
-    // a new train (a fresh random mix of cars and colours) comes in from the top left, rolls all the way across and goes off the bottom right, then the next one a few seconds later.
-    // It goes at half the pace it used to (a trip of 32 s instead of 16 s on wide screens).
-    // Trains come half as often as they used to: each one gets twice the old slot (its trip + 6 s), so the track stays empty for a while between trains.
-    // The run goes on past the end of the track until the last car of the longest train (6 cars, 238 long) has gone off too.
-    const run = len + 244 * sc, speed = Math.max(50, (len + 180 * sc) / 16) / 2, period = 2 * (Math.ceil(run / speed) + 6);
-    let train = null, pass = -1;
-    const newTrain = () => { tg.innerHTML = ""; train = drawTrain(tg, night); };
+    const at = (d, route) => route[Math.max(0, Math.min(route.length - 1, Math.round(d / 2)))];
+    // a new train (a fresh random mix of cars and colours) comes in from the top left, rolls all the way across and goes off on the right, down or up the branch line.
+    // Then the track stays empty for TRAIN_GAP seconds before the next one. While the walker is waiting at a stop, trains keep coming at the
+    // same times as if the first one had not stopped, and queue up behind it; after Continue they set off again one by one.
+    const TRAIN_GAP = 30, BUFFER = 24 * sc, speed = Math.max(50, (len + 180 * sc) / 16) / 2;
+    const dIn = pts.find(p => p.x > 0).d - 46 * sc, dOut = line => line.reduce((d, p) => p.x < viewW() ? p.d : d, 0) + 10, outMain = dOut(pts), outAlt = alt ? dOut(alt) : 0;
+    const lineOf = t => t.alt && alt ? alt : pts, tailOf = t => t.head - t.long;
+    const drawn = new Map();   // the pictures of the trains on this copy of the track
+    const show = t => {
+      let k = t.seed; const rnd = () => (k = (k * 16807) % 2147483647) / 2147483647, tr = drawTrain(el("g", {}, tg), night, rnd), sg = el("g", {}, smokeG);
+      t.long = tr.tail * sc;
+      drawn.set(t, { parts: tr.parts, g: tr.parts[0].g.parentNode, sg, puffs: Array.from({ length: 16 }, () => ({ c: el("circle", { r: 0, fill: night ? "#B8BCD0" : "#fff" }, sg), x: 0, y: 0, k: 1 })) });
+    };
+    const newTrain = () => {
+      const prev = trains[trains.length - 1], t = { seed: 1 + Math.floor(Math.random() * 2147483645), alt: Math.random() < .5, pace: 1, head: prev ? Math.min(dIn, tailOf(prev) - BUFFER) : dIn };
+      trains.push(t); show(t); return t;
+    };
+    trains.forEach(show);
     // plenty of smoke from the chimney: puffs are let go where the engine is, then drift up, grow and fade, so a long cloud trails behind it
-    const puffs = Array.from({ length: 16 }, () => ({ c: el("circle", { r: 0, fill: night ? "#B8BCD0" : "#fff" }, smokeG), x: 0, y: 0, k: 1 }));
     const chimney = (e, ang) => { const a = ang * Math.PI / 180, lx = 11.5 * sc, ly = -29 * sc * e.fy; return [e.x + lx * Math.cos(a) - ly * Math.sin(a), e.y + lx * Math.sin(a) + ly * Math.cos(a)]; };
-    const place = (head, t, smoke = true) => {
-      let eng = null;
-      train.parts.forEach(({ g: pg, half, back }, i) => {
-        const m = head - back * sc, a = at(m + half * sc), b = at(m - half * sc), ang = Math.atan2(a.y - b.y, a.x - b.x) * 180 / Math.PI;
+    const place = (tr, t, smoke = true) => {
+      const { parts, puffs } = drawn.get(tr), head = tr.head, line = lineOf(tr); let eng = null;
+      parts.forEach(({ g: pg, half, back }, i) => {
+        const m = head - back * sc, a = at(m + half * sc, line), b = at(m - half * sc, line), ang = Math.atan2(a.y - b.y, a.x - b.x) * 180 / Math.PI;
         const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
         // heading left it is turned over so it stays wheels-down, squashing a little only while it points straight up or down
-        const c = Math.cos(ang * Math.PI / 180), fy = (c < 0 ? -1 : 1) * Math.max(.45, Math.min(1, Math.abs(c) / .3));
+        const c = Math.cos(ang * Math.PI / 180), up = line === alt && m > forkAt;   // on the branch it only ever goes right and up, so it is not turned over and needs less squashing
+        const fy = (c < 0 && !up ? -1 : 1) * Math.max(up ? .7 : .45, Math.min(1, Math.abs(c) / .3));
         const hid = !!tun && m > tun[0] && m < tun[1] - 30;   // out of sight in the tunnel; near the way out, the wall cuts it off instead
         if (!i) eng = { x, y, ang, fy, hid };
         pg.setAttribute("visibility", hid ? "hidden" : "visible");
@@ -2258,23 +2311,39 @@
         const k = (t * .4 + i / puffs.length) % 1;   // each puff lasts 2.5 s
         if (k < p.k) { [p.x, p.y] = chimney(eng, eng.ang); p.hid = eng.hid; }   // a new puff starts at the chimney (none while it is in the tunnel)
         p.k = k;
-        const show = smoke && head > 0 && head < run && !p.hid;
+        const show = smoke && head > 0 && !p.hid;
         p.c.setAttribute("cx", (p.x - k * 10 + 2 * Math.sin(k * 6 + i)).toFixed(1)); p.c.setAttribute("cy", (p.y - k * 30).toFixed(1));
         p.c.setAttribute("r", ((3 + k * 9) * sc).toFixed(1)); p.c.setAttribute("opacity", show ? ((night ? .5 : .85) * (1 - k) ** .8).toFixed(2) : 0);
       });
     };
-    // it keeps to its timetable, unless the walker is waiting at a stop ahead: then it slows down, waits there too, and pulls away again after Continue
-    let last = null, pace = 1;
+    // it keeps moving, unless the walker is waiting at a stop ahead or another train is in the way: then it slows down, waits, and pulls away again when it can
+    let last = null;
     const drive = t => {
       const dt = last === null ? 0 : Math.min(.1, t - last); last = t;
-      const head = (trainClock % period) * speed, s = heldAt && rail.stops.find(s => s.key === heldAt), left = s ? s.d + 32 - head : -1;
-      if (left >= 0) pace = Math.min(pace + dt * .7, left < .5 ? 0 : Math.max(.08, Math.min(1, Math.sqrt(left / 70)))); else pace = Math.min(1, pace + dt * .7);
-      trainClock += left >= 0 ? Math.min(dt * pace, left / speed) : dt * pace;
-      const n = Math.floor(trainClock / period); if (n !== pass) { pass = n; newTrain(); }
-      place(Math.min(run, (trainClock % period) * speed), t);
+      const s = heldAt && rail.stops.find(s => s.key === heldAt);
+      trains.forEach((tr, i) => {
+        if (alt && s && s.line === alt && tr.head < forkAt - 20) tr.alt = true;   // the walker is waiting on the branch line, so the trains go that way
+        const line = lineOf(tr);
+        let left = 1e9;
+        if (s && (s.line === line || s.d < forkAt) && tr.head <= s.d + 32) left = s.d + 32 - tr.head;
+        // a train in front is out of the way once all of it has gone off along the other line
+        for (let k = 0; k < i; k++) { const f = trains[k]; if (lineOf(f) === line || tailOf(f) < forkAt + 40) left = Math.min(left, Math.max(0, tailOf(f) - BUFFER - tr.head)); }
+        if (left < .5) tr.stopped = true; else if (left > 45 || !i) tr.stopped = false;   // let the one in front get going first
+        tr.pace = Math.min(1, tr.pace + dt * .7, tr.stopped ? 0 : Math.max(.08, Math.sqrt(left / 70)));
+        tr.head += Math.min(dt * tr.pace * speed, left);
+      });
+      for (let i = trains.length - 1; i >= 0; i--) {
+        const tr = trains[i]; if (tailOf(tr) < (lineOf(tr) === alt ? outAlt : outMain)) continue;
+        const d = drawn.get(tr); d.g.remove(); d.sg.remove(); drawn.delete(tr); trains.splice(i, 1);
+      }
+      timetable.empty = trains.length ? 0 : timetable.empty + dt; timetable.since += dt;
+      const trip = (outMain - dIn + 150 * sc) / speed;
+      if (timetable.empty >= TRAIN_GAP || (heldAt && trains.length && trains.length < 8 && timetable.since >= trip + TRAIN_GAP)) { newTrain(); timetable.empty = timetable.since = 0; }
+      trains.forEach(tr => place(tr, t));
+      if (points) { const next = trains.find(tr => tailOf(tr) < forkAt); points(!!next && next.alt); }
     };
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) { siteAnims.push({ node: tg, f: drive }); startSiteLoop(); }
-    else { newTrain(); const w = rail.way[3] || rail.way[2], j = pts.reduce((bj, p, j) => (p.x - w[0]) ** 2 + (p.y - w[1]) ** 2 < (pts[bj].x - w[0]) ** 2 + (pts[bj].y - w[1]) ** 2 ? j : bj, 0); place(pts[j].d + 40, 0, false); }   // still: waiting on the mesa
+    else { const tr = trains[0] || newTrain(), w = rail.way[3] || rail.way[2], j = pts.reduce((bj, p, j) => (p.x - w[0]) ** 2 + (p.y - w[1]) ** 2 < (pts[bj].x - w[0]) ** 2 + (pts[bj].y - w[1]) ** 2 ? j : bj, 0); tr.head = pts[j].d + 40; place(tr, 0, false); }   // still: waiting on the mesa
   }
   // A small striped lighthouse in the figure's colour (CSS --dino vars, so it follows the colour picker live).
   // At bedtime it is dimmed and its lamp sends a soft, dull beam slowly round (beam swings side to side, like it turns).
@@ -3184,11 +3253,11 @@
       $("cm").value = Math.floor(settings.durMs / 60000); $("cs").value = Math.round(settings.durMs % 60000 / 1000);
     }
   }
-  // the three train stops on the bedtime path, each tapped on or off
+  // the four train stops on the bedtime path, each tapped on or off
   function renderStops() {
     $("stopsSet").style.display = settings.bedtime && pathActive() ? "" : "none";
     const box = $("stops"); box.innerHTML = "";
-    [["food", "Last chance to eat"], ["med", "Medicine"], ["teeth", "Brush teeth"]].forEach(([key, name]) => {
+    [["food", "Last chance to eat"], ["med", "Medicine"], ["teeth", "Brush teeth"], ["toilet", "Toilet"]].forEach(([key, name]) => {
       const b = document.createElement("button"), on = stopIsOn(key);
       b.className = "chip stopChip" + (on ? " on" : ""); b.setAttribute("aria-pressed", on); b.setAttribute("aria-label", name);   // symbols only, no words (the food one is always the apple)
       b.innerHTML = `<svg viewBox="-14 -14 28 28" aria-hidden="true">${STOP_ICONS[key === "food" ? "apple" : key]}</svg>`;
