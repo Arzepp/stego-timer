@@ -1613,11 +1613,12 @@
     el("path", { d: "M0 -39 L0 -47", stroke: GRD, "stroke-width": 1.4, "stroke-linecap": "round" }, boat);
     el("path", { d: "M0 -47 L6 -45 L0 -43 Z", fill: YL }, boat);
     el("path", { d: "M30 -1 q4 -1 7 1", stroke: "#fff", "stroke-width": 1.6, fill: "none", "stroke-linecap": "round" }, boat);   // little bow wave
-    // a big letter on a white disc in the middle of its side; flipped back so it never reads backwards
+    // a short word on a white pill in the middle of its side; flipped back so it never reads backwards
     const lg = el("g", { transform: "translate(0 -15)" }, boat), lf = el("g", {}, lg);
-    el("circle", { r: 12, fill: "#fff", stroke: GRD, "stroke-width": 1.6 }, lf);
-    const letter = el("text", { y: 6.6, "text-anchor": "middle", "font-size": 19, "font-weight": 800, fill: GRD, "font-family": 'ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif' }, lf);
-    letter.textContent = "A";
+    const pill = el("rect", { y: -10.5, height: 21, rx: 10.5, fill: "#fff", stroke: GRD, "stroke-width": 1.6 }, lf);
+    const letter = el("text", { y: 6, "text-anchor": "middle", "font-size": 17, "font-weight": 800, fill: GRD, "font-family": 'ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif' }, lf);
+    letter.setWord = w => { letter.textContent = w; const pw = 10 + w.length * 12; pill.setAttribute("x", -pw / 2); pill.setAttribute("width", pw); };
+    letter.setWord("CAT");
     return { wake, boat, letter, lf };
   }
   // a clump of green seaweed poking up out of the water
@@ -1872,13 +1873,14 @@
         const fg = el("g", {}, g), boats = FERRY_COLS.map(cols => { const b = drawFerry(el("g", {}, fg), cols); b.g = b.boat.parentNode; return b; });
         // once a minute it comes in from off the screen, sails one lap and goes off again
         let at = 0, ferryLap = -1, ferryLetter = "";
-        const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        // short, easy words for a little one learning to read
+        const LETTERS = "CAT DOG SUN BUS HAT PIG COW BEE BED CUP MUM DAD UP GO HI YES BOX FOX HEN RED BIG MAP EGG ANT OWL ZOO SEA SKY TOY CAR VAN JAM BUG FUN RUN HOP MOP PEN TOP NET LOG BAT HUG MUD ICE".split(" ");
         const d0 = pts.reduce((m, p) => p.x < m.x ? p : m, pts[0]).d, lapT = () => Math.min(56, len / ((siteTruckSpeed || ferryPace(len)) / 3));
         const sail = t => {
           const T = lapT(), k = t % 60, d = k < T ? d0 + len * k / T : d0, w = laneAt(pts, len, d, at); at = w.at;
           fg.setAttribute("transform", `translate(${w.x.toFixed(1)} ${w.y.toFixed(1)}) scale(${(sc * turn(w.tx)).toFixed(3)} ${sc.toFixed(3)})`);
           const lap = Math.floor(t / 60), which = lap % boats.length;   // a different ferry each minute: yellow-and-green, then white-and-blue
-          if (lap !== ferryLap) {   // each time it comes back it has a new random letter, never the same one twice in a row
+          if (lap !== ferryLap) {   // each time it comes back it has a new random word, never the same one twice in a row
             ferryLap = lap;
             let c; do c = LETTERS[Math.floor(Math.random() * LETTERS.length)]; while (c === ferryLetter);
             ferryLetter = c;
@@ -1886,7 +1888,7 @@
           boats.forEach(({ g: bg, boat, wake, letter, lf }, i) => {
             bg.setAttribute("visibility", i === which ? "visible" : "hidden");
             if (i !== which) return;
-            if (letter.textContent !== ferryLetter) letter.textContent = ferryLetter;
+            if (letter.textContent !== ferryLetter) letter.setWord(ferryLetter);
             lf.setAttribute("transform", `scale(${w.tx < 0 ? -1 : 1} 1)`);
             boat.setAttribute("transform", `translate(0 ${(.7 * Math.sin(t * 2.2)).toFixed(2)}) rotate(${(.8 * Math.sin(t * 1.7)).toFixed(2)})`);
             wake.setAttribute("opacity", (.55 + .35 * Math.sin(t * 3)).toFixed(2));
