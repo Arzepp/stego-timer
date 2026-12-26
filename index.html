@@ -1345,7 +1345,7 @@
       const flip = i % 2 ? -1 : 1;
       if (i === passes - 1) { d += wave(x, dir > 0 ? W - 112 : 112, y, flip); break; }
       // the last bend is tucked in a little, so the teeth stop and its branch line fit between it and the edge of the screen
-      const xe = dir > 0 ? xr - (i === 2 ? 34 : 0) : xl, xa = xe - dir * rx, k = dir * rx * 4 / 3;
+      const xe = dir > 0 ? xr - (i === 2 ? BEND_IN : 0) : xl, xa = xe - dir * rx, k = dir * rx * 4 / 3;
       d += wave(x, xa, y, flip, i ? 0 : rise) + ` C${xa + k} ${y} ${xa + k} ${ys[i + 1]} ${xa} ${ys[i + 1]}`;
       pockets.push({ dir, xa, reach: rx - 19 });
       y = ys[i + 1]; dir = -dir; x = xa;
@@ -1646,6 +1646,9 @@
         for (let x = topRow[0][0] - pk.dir * 6; pk.dir > 0 ? x > edge : x < edge; x -= pk.dir * 6) ext.push(x);
         // where a road bend sits beside the river mouth, let the water fill the corner and hug the bend
         const road = []; for (let L = 0; L <= pathLen; L += 5) road.push(pathEl.getPointAtLength(L));
+        // the cliff ends high up, as if the bend below it were not tucked in, to leave the ground beside the bend free for the branch line
+        const tuck = !water && pockets[i + 1] && pockets[i + 1].dir > 0 ? BEND_IN : 0;
+        if (tuck) { const x0 = pockets[i + 1].xa, y0 = rows[i + 1][0][1] - 30; road.forEach(p => { if (p.y > y0) p.x += tuck * sm((p.x - x0 + 80) / 80); }); }
         const room = water ? 56 : 32, clear = (x, y) => road.every(p => (p.x - x) ** 2 + (p.y - y) ** 2 > room * room);
         const reachY = (x, y, step, max) => { let d = 0; while (d < max && clear(x, y + step * (d + 3))) d += 3; return d; };
         const gapH = rows[i + 1][0][1] - rows[i][0][1], fillTop = i > 0, fillBot = i + 2 < rows.length;
@@ -1654,7 +1657,7 @@
         const ease = (v, r) => { const m = v.map((_, j) => Math.min(...v.slice(Math.max(0, j - r), j + r + 1))); return m.map((_, j) => { const w = m.slice(Math.max(0, j - r), j + r + 1); return w.reduce((p, q) => p + q, 0) / w.length; }); };
         let xs = ext.reverse(), upT = ease(xs.map(x => fillTop ? reachY(x, ty, -1, gapH * (water ? .5 : .9)) : 0), water ? 4 : 5), dnB = ease(xs.map(x => fillBot ? reachY(x, by, 1, gapH * (water ? .5 : .9)) : 0), water ? 4 : 5);
         // ease the spread in from where the banks leave the road, so there is no step at the join
-        const x0 = xs[xs.length - 1]; xs.forEach((x, j) => { const s = x => { const e = Math.min(1, x / 80); return e * e * (3 - 2 * e); }, f = s(Math.abs(x - x0)); upT[j] *= site && rail.banks.t2 ? s(Math.max(0, Math.min(x0, rail.banks.flare) - x)) : f; dnB[j] *= f; });
+        const x0 = xs[xs.length - 1]; xs.forEach((x, j) => { const s = x => { const e = Math.min(1, x / 80); return e * e * (3 - 2 * e); }, f = s(Math.abs(x - x0)), fB = tuck ? s(Math.max(0, Math.abs(x - x0) - tuck)) : f; upT[j] *= site && rail.banks.t2 ? s(Math.max(0, Math.min(x0, rail.banks.flare) - x)) : f; dnB[j] *= fB; });
         topRow = xs.map((x, j) => [x, ty + wob(x, i) - upT[j]]).concat(topRow);
         botRow = botRow.concat(xs.map((x, j) => [x, by - wob(x, i + 2.3) + dnB[j]]).reverse());
       }
@@ -1905,6 +1908,7 @@
   // loops round the left end of the mesa top, comes back right, and goes down the cliff near the middle; from there it
   // crosses each space lower down (a clear strip of the building site) and the road between them, and leaves off the bottom right.
   const STOP_OFF = 68;   // from the middle of the road to the middle of the track beside a stop: room for a platform and its sign
+  const BEND_IN = 34;   // how far the last right-hand bend of the road is tucked in
   function railLine(W, H, top, bottom, rows, pockets, destRight) {
     // banks: how much further the lake shore or site fence stands back from the road, to leave room for the stops ("t0" = top bank of space 0)
     const banks = {}, spots = [], win = (a, b, k) => x => sm((x - a) / k) * sm((b - x) / k);
