@@ -1591,14 +1591,17 @@
   // A green-and-cream harbour ferry, side on, waterline at (0,0), facing right. Double-ended, so it can turn either way.
   // two liveries: green hull and roof with yellow decks (Sydney ferry), or blue hull and roof with white decks
   const FERRY_COLS = [["#1E8A4C", "#156B3A", "#F6C93C", "#FBE08A", "#2F4F5E"], ["#2763B0", "#1B4A86", "#FFFFFF", "#EEF4FA", "#2B4A6B"]];
-  function drawFerry(g, cols = FERRY_COLS[0]) {
-    const [GR, GRD, YL, YLL, WIN] = cols;
+  // at night the paint is dimmed toward the night sky, and the windows are lit
+  const dimCol = hex => { const n = parseInt(hex.slice(1), 16), m = [0x1B, 0x24, 0x40]; return "#" + [16, 8, 0].map((b, i) => Math.round(((n >> b) & 255) * .55 + m[i] * .45).toString(16).padStart(2, "0")).join(""); };
+  function drawFerry(g, cols = FERRY_COLS[0], night = false) {
+    const WHITE = night ? "#AEB6C8" : "#fff";
+    const [GR, GRD, YL, YLL] = night ? cols.map(dimCol) : cols, WIN = night ? "#FFD98A" : cols[4];
     const wake = el("g", {}, g);
-    [[-34, -1, 10], [-40, 2, 14], [-37, -4, 7]].forEach(([x, y, w]) => el("path", { d: `M${x} ${y} q${-w / 2} -2.5 ${-w} 0`, stroke: "#fff", "stroke-width": 1.8, fill: "none", "stroke-linecap": "round" }, wake));
+    [[-34, -1, 10], [-40, 2, 14], [-37, -4, 7]].forEach(([x, y, w]) => el("path", { d: `M${x} ${y} q${-w / 2} -2.5 ${-w} 0`, stroke: night ? "rgba(255,243,214,.45)" : "#fff", "stroke-width": 1.8, fill: "none", "stroke-linecap": "round" }, wake));
     const boat = el("g", {}, g);
     el("path", { d: "M-34 -11 L34 -11 L30 0 L-30 0 Z", fill: GR }, boat);
     el("path", { d: "M-31 -3 L31 -3", stroke: GRD, "stroke-width": 2 }, boat);
-    el("rect", { x: -34, y: -12.5, width: 68, height: 2, rx: 1, fill: "#fff" }, boat);
+    el("rect", { x: -34, y: -12.5, width: 68, height: 2, rx: 1, fill: WHITE }, boat);
     // lower deck: yellow, with a green band of windows
     el("rect", { x: -28, y: -23, width: 56, height: 10.5, rx: 2, fill: YL }, boat);
     el("rect", { x: -26, y: -21, width: 52, height: 5.5, rx: 1, fill: GR }, boat);
@@ -1612,14 +1615,35 @@
     el("rect", { x: -15, y: -39.5, width: 30, height: 2.6, rx: 1.2, fill: GR }, boat);
     el("path", { d: "M0 -39 L0 -47", stroke: GRD, "stroke-width": 1.4, "stroke-linecap": "round" }, boat);
     el("path", { d: "M0 -47 L6 -45 L0 -43 Z", fill: YL }, boat);
-    el("path", { d: "M30 -1 q4 -1 7 1", stroke: "#fff", "stroke-width": 1.6, fill: "none", "stroke-linecap": "round" }, boat);   // little bow wave
-    // a short word on a white pill in the middle of its side; flipped back so it never reads backwards
+    el("path", { d: "M30 -1 q4 -1 7 1", stroke: night ? "rgba(255,243,214,.45)" : "#fff", "stroke-width": 1.6, fill: "none", "stroke-linecap": "round" }, boat);   // little bow wave
+    // a short word on a white pill in the middle of its side; flipped back so it never reads backwards.
+    // At night the sign is dark, the word glows warm yellow, and a ring of little bulbs runs round its edge.
     const lg = el("g", { transform: "translate(0 -15)" }, boat), lf = el("g", {}, lg);
-    const pill = el("rect", { y: -8.5, height: 17, rx: 8.5, fill: "#fff", stroke: GRD, "stroke-width": 1.6 }, lf);
-    const letter = el("text", { y: 4.7, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: GRD, "font-family": 'ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif' }, lf);
-    letter.setWord = w => { letter.textContent = w; const pw = 8 + w.length * 9.6; pill.setAttribute("x", -pw / 2); pill.setAttribute("width", pw); };
+    const halo = night ? el("rect", { y: -11, height: 22, rx: 11, fill: "#FFE6A8", opacity: .22 }, lf) : null;
+    const pill = el("rect", { y: -8.5, height: 17, rx: 8.5, fill: night ? "#1E2A48" : "#fff", stroke: night ? "#6B5A2E" : GRD, "stroke-width": 1.6 }, lf);
+    const glow = night ? el("text", { y: 4.7, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "none", stroke: "#FFC94D", "stroke-width": 2.6, "stroke-linejoin": "round", opacity: .45, "font-family": 'ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif' }, lf) : null;
+    const letter = el("text", { y: 4.7, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: night ? "#FFF1C2" : GRD, "font-family": 'ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif' }, lf);
+    const bulbG = night ? el("g", {}, lf) : null, bulbs = [];
+    letter.setWord = w => {
+      letter.textContent = w; if (glow) glow.textContent = w;
+      const pw = 8 + w.length * 9.6;
+      [pill, halo].forEach(r => r && r.setAttribute("width", r === halo ? pw + 5 : pw));
+      pill.setAttribute("x", -pw / 2); if (halo) halo.setAttribute("x", -pw / 2 - 2.5);
+      if (!bulbG) return;
+      // bulbs evenly spaced round the pill's edge: two straight sides and two half-circle ends
+      bulbG.replaceChildren(); bulbs.length = 0;
+      const r = 8.5, st = pw - 2 * r, per = 2 * st + 2 * Math.PI * r, n = Math.round(per / 4.2);
+      for (let k = 0; k < n; k++) {
+        let u = k / n * per, x, y;
+        if (u < st) { x = -st / 2 + u; y = -r; }
+        else if ((u -= st) < Math.PI * r) { const a = -Math.PI / 2 + u / r; x = st / 2 + r * Math.cos(a); y = r * Math.sin(a); }
+        else if ((u -= Math.PI * r) < st) { x = st / 2 - u; y = r; }
+        else { u -= st; const a = Math.PI / 2 + u / r; x = -st / 2 + r * Math.cos(a); y = r * Math.sin(a); }
+        bulbs.push(el("circle", { cx: x.toFixed(2), cy: y.toFixed(2), r: .95, fill: "#FFE6A8" }, bulbG));
+      }
+    };
     letter.setWord("CAT");
-    return { wake, boat, letter, lf };
+    return { wake, boat, letter, lf, bulbs };
   }
   // a clump of green seaweed poking up out of the water
   const seaweed = (g, night) => {
@@ -1843,8 +1867,8 @@
           else el("path", { d: "M-5 0 Q-6 -6 -9 -9 M0 0 Q0 -8 1 -12 M5 0 Q6 -5 9 -8", stroke: night ? "#56706A" : "#7DBE72", "stroke-width": 2, fill: "none", "stroke-linecap": "round" }, tg);
         }
       }
-      // by day a ferry sails round the lake, just inside the shore and partly off the screen, at a third of the truck's speed (a lap fits inside a minute)
-      if (water && !night) {
+      // day and night a ferry sails round the lake, just inside the shore and partly off the screen, at a third of the truck's speed (a lap fits inside a minute)
+      if (water) {
         const hs = []; for (let x = Math.max(bb.x, 14); x < Math.min(bb.x + bb.width, W - 14); x += 10) { const ys = []; for (let y = bb.y; y <= bb.y + bb.height; y += 3) if (inside(x, y)) ys.push(y); if (ys.length) hs.push(ys[ys.length - 1] - ys[0]); }
         hs.sort((p, q) => p - q);
         const sc = 1.3 * Math.max(.5, Math.min(.95, (hs[hs.length >> 1] || 80) / 95)), lane = laneOf(hit, inside, 42 * sc, 8), pts = lane.pts;
@@ -1870,7 +1894,7 @@
           pts.forEach((p, j) => { const q = pts[(j + 1) % M], dx = q.x - p.x, dy = q.y - p.y, m = Math.hypot(dx, dy) || 1; p.d = lane.len; lane.len += m; p.tx = dx / m; p.ty = dy / m; });
         }
         const len = lane.len;
-        const fg = el("g", {}, g), boats = FERRY_COLS.map(cols => { const b = drawFerry(el("g", {}, fg), cols); b.g = b.boat.parentNode; return b; });
+        const fg = el("g", {}, g), boats = FERRY_COLS.map(cols => { const b = drawFerry(el("g", {}, fg), cols, night); b.g = b.boat.parentNode; return b; });
         // once a minute it comes in from off the screen, sails one lap and goes off again
         let at = 0, ferryLap = -1, ferryLetter = "";
         // short, easy words for a little one learning to read
@@ -1897,11 +1921,12 @@
             let c; do c = LETTERS[Math.floor(Math.random() * LETTERS.length)]; while (c === ferryLetter);
             ferryLetter = c;
           }
-          boats.forEach(({ g: bg, boat, wake, letter, lf }, i) => {
+          boats.forEach(({ g: bg, boat, wake, letter, lf, bulbs }, i) => {
             bg.setAttribute("visibility", i === which ? "visible" : "hidden");
             if (i !== which) return;
             if (letter.textContent !== ferryLetter) letter.setWord(ferryLetter);
             lf.setAttribute("transform", `scale(${w.tx < 0 ? -1 : 1} 1)`);
+            if (bulbs.length) { const on = Math.floor(t * 3) % 3; bulbs.forEach((b, k) => b.setAttribute("opacity", k % 3 === on ? .35 : 1)); }   // the bulbs chase round the sign
             boat.setAttribute("transform", `translate(0 ${(.7 * Math.sin(t * 2.2)).toFixed(2)}) rotate(${(.8 * Math.sin(t * 1.7)).toFixed(2)})`);
             wake.setAttribute("opacity", (.55 + .35 * Math.sin(t * 3)).toFixed(2));
           });
