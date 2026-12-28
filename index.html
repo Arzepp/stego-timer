@@ -1618,7 +1618,7 @@
     el("path", { d: "M30 -1 q4 -1 7 1", stroke: night ? "rgba(255,243,214,.45)" : "#fff", "stroke-width": 1.6, fill: "none", "stroke-linecap": "round" }, boat);   // little bow wave
     // a short word on a white pill in the middle of its side; flipped back so it never reads backwards.
     // At night the sign is dark, the word glows warm yellow, and a ring of little bulbs runs round its edge.
-    const lg = el("g", { transform: "translate(0 -15)" }, boat), lf = el("g", {}, lg);
+    const lg = el("g", { transform: "translate(0 -16) scale(1.35)" }, boat), lf = el("g", {}, lg);
     const halo = night ? el("rect", { y: -11, height: 22, rx: 11, fill: "#FFE6A8", opacity: .22 }, lf) : null;
     const pill = el("rect", { y: -8.5, height: 17, rx: 8.5, fill: night ? "#1E2A48" : "#fff", stroke: night ? "#6B5A2E" : GRD, "stroke-width": 1.6 }, lf);
     const glow = night ? el("text", { y: 4.7, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "none", stroke: "#FFC94D", "stroke-width": 2.6, "stroke-linejoin": "round", opacity: .45, "font-family": 'ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif' }, lf) : null;
